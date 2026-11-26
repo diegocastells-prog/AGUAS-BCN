@@ -67,6 +67,26 @@
             },
             {
               "field": {
+                "Aggregation": {
+                  "Expression": {
+                    "Column": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "fact_aigua_no_registrada"
+                        }
+                      },
+                      "Property": "anr"
+                    }
+                  },
+                  "Function": 0
+                }
+              },
+              "queryRef": "Sum(fact_aigua_no_registrada.anr)",
+              "nativeQueryRef": "V-ANR",
+              "displayName": "V-ANR"
+            },
+            {
+              "field": {
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
@@ -213,13 +233,18 @@
         "sort": [
           {
             "field": {
-              "Measure": {
+              "Aggregation": {
                 "Expression": {
-                  "SourceRef": {
-                    "Entity": "_medidas"
+                  "Column": {
+                    "Expression": {
+                      "SourceRef": {
+                        "Entity": "fact_aigua_no_registrada"
+                      }
+                    },
+                    "Property": "anr"
                   }
                 },
-                "Property": "rth_distribucion_mensual"
+                "Function": 0
               }
             },
             "direction": "Descending"

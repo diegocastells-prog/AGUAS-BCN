@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
   "name": "02f56216c16bb0e8aae0",
   "position": {
-    "x": 501.47945205479454,
-    "y": 187.03196347031962,
+    "x": 501.83622828784115,
+    "y": 166.22001654259719,
     "z": 12000,
-    "height": 433.68036529680364,
-    "width": 756.310502283105,
+    "height": 456.31100082712982,
+    "width": 778.16377171215879,
     "tabOrder": 10000
   },
   "visual": {
@@ -67,7 +67,8 @@
                 }
               },
               "queryRef": "_switchs.kpi_dotacio_switch",
-              "nativeQueryRef": "kpi_dotacio_switch"
+              "nativeQueryRef": "kpi_dotacio_switch",
+              "format": "0.00"
             }
           ]
         }
@@ -76,16 +77,16 @@
         "sort": [
           {
             "field": {
-              "Column": {
+              "Measure": {
                 "Expression": {
                   "SourceRef": {
-                    "Entity": "dim_municipio"
+                    "Entity": "_switchs"
                   }
                 },
-                "Property": "municipio"
+                "Property": "kpi_dotacio_switch"
               }
             },
-            "direction": "Ascending"
+            "direction": "Descending"
           }
         ]
       }
@@ -129,11 +130,32 @@
             "columnSubtotals": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
                 }
               }
             }
           }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "154.94292945517208D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "dim_municipio.municipio"
+          }
+        }
+      ],
+      "columnHeaders": [
+        {
+          "properties": {}
         }
       ]
     },

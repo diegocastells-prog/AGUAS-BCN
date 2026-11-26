@@ -1,0 +1,92 @@
+table Aforament_Punts
+	lineageTag: a9046444-6cd3-449c-b7fa-d6b6fb43cd26
+
+	column Ramal
+		dataType: string
+		lineageTag: 0cd60aec-5688-4afd-bf49-c318750e5566
+		summarizeBy: none
+		sourceColumn: Ramal
+
+		annotation SummarizationSetBy = Automatic
+
+	column sector_id
+		dataType: int64
+		formatString: 0
+		lineageTag: 14b1785a-775c-4600-9494-6b3ee93b1973
+		summarizeBy: none
+		sourceColumn: sector_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column Longitud
+		dataType: double
+		lineageTag: fda55c18-ef25-44ef-b52f-443e773a37f3
+		summarizeBy: sum
+		sourceColumn: Longitud
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Latitud
+		dataType: double
+		lineageTag: b3ab4e5c-c468-46be-aea3-4d66ae69aa27
+		summarizeBy: sum
+		sourceColumn: Latitud
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Color
+		dataType: string
+		lineageTag: 17924c2b-04c3-4335-a9e4-ef0df2e99c63
+		summarizeBy: none
+		sourceColumn: Color
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Aforament_Punts = m
+		mode: import
+		source =
+				let
+				    Origen = Json.Document(
+				        File.Contents("C:\Users\ralopez\Desktop\Proyecto_ANR\AGUAS-BCN\power_bi\dashboards_semantic_model\sin_reestructurar\Aforos\Aforament_puntos_RM.json")
+				    ),
+				    #"Convertida en tabla" = Table.FromList(
+				        Origen,
+				        Splitter.SplitByNothing(),
+				        null,
+				        null,
+				        ExtraValues.Error
+				    ),
+				    #"Se expandió Column1" = Table.ExpandRecordColumn(
+				        #"Convertida en tabla",
+				        "Column1",
+				        {"Ramal", "sector_id", "Longitud", "Latitud", "Color"},
+				        {"Ramal", "sector_id", "Longitud", "Latitud", "Color"}
+				    ),
+				    #"Sector None a null" = Table.ReplaceValue(
+				        #"Se expandió Column1",
+				        "None",
+				        null,
+				        Replacer.ReplaceValue,
+				        {"sector_id"}
+				    ),
+				    #"Tipo cambiado" = Table.TransformColumnTypes(
+				        #"Sector None a null",
+				        {
+				            {"Ramal", type text},
+				            {"Longitud", type number},
+				            {"Latitud", type number},
+				            {"sector_id", Int64.Type}
+				        },
+				        "en-US"
+				    )
+				in
+				    #"Tipo cambiado"
+
+	annotation PBI_NavigationStepName = Navegación
+
+	annotation PBI_ResultType = Table
+

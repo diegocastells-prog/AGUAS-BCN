@@ -1,13 +1,13 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.12.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
   "name": "eb4ce98540d9e025adde",
   "position": {
     "x": 431.427194533693,
     "y": 61.769352475988484,
-    "z": 11000,
+    "z": 10000,
     "height": 79.756838905775084,
     "width": 186.74772036474164,
-    "tabOrder": 11000
+    "tabOrder": 10000
   },
   "visual": {
     "visualType": "slicer",
@@ -82,7 +82,7 @@
                           [
                             {
                               "Literal": {
-                                "Value": "'RENDIMENT'"
+                                "Value": "'ANR'"
                               }
                             }
                           ]
@@ -441,6 +441,66 @@
                       "Value": "true"
                     }
                   }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "d7733d903ae7cd30a9d8",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Slicer_KPI"
+              }
+            },
+            "Property": "Metrica"
+          }
+        },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "s",
+              "Entity": "Slicer_KPI",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [
+                    {
+                      "Column": {
+                        "Expression": {
+                          "SourceRef": {
+                            "Source": "s"
+                          }
+                        },
+                        "Property": "Metrica"
+                      }
+                    }
+                  ],
+                  "Values": [
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'ANR'"
+                        }
+                      }
+                    ],
+                    [
+                      {
+                        "Literal": {
+                          "Value": "'RENDIMENT'"
+                        }
+                      }
+                    ]
+                  ]
                 }
               }
             }

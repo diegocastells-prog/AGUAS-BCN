@@ -493,7 +493,53 @@ table _medidas
 			                ", "
 			            )
 			    )
+			VAR _FiltroMarcaComptador =
+			    IF (
+			        ISFILTERED ( dim_comptadors[Marca_Comp] ),
+			        "Marca de comptador: "
+			            & CONCATENATEX (
+			                VALUES ( dim_comptadors[Marca_Comp] ),
+			                dim_comptadors[Marca_Comp],
+			                ", ",
+			                dim_comptadors[Marca_Comp], ASC
+			            )
+			    )
 			
+			VAR _FiltroTipusComptador =
+			    IF (
+			        ISFILTERED ( fact_perimetre_comptadors[ql_sistema_model] ),
+			        "Tipus de comptador: "
+			            & CONCATENATEX (
+			                VALUES ( fact_perimetre_comptadors[ql_sistema_model] ),
+			                fact_perimetre_comptadors[ql_sistema_model],
+			                ", ",
+			                fact_perimetre_comptadors[ql_sistema_model], ASC
+			            )
+			    )
+			
+			VAR _FiltroDiametre =
+			    IF (
+			        ISFILTERED ( fact_perimetre_comptadors[diam_comp] ),
+			        "Diàmetre: "
+			            & CONCATENATEX (
+			                VALUES ( fact_perimetre_comptadors[diam_comp] ),
+			                fact_perimetre_comptadors[diam_comp],
+			                ", ",
+			                fact_perimetre_comptadors[diam_comp], ASC
+			            )
+			    )
+			
+			VAR _FiltroModel =
+			    IF (
+			        ISFILTERED ( dim_comptadors[Nom_Model] ),
+			        "Model: "
+			            & CONCATENATEX (
+			                VALUES ( dim_comptadors[Nom_Model] ),
+			                dim_comptadors[Nom_Model],
+			                ", ",
+			                dim_comptadors[Nom_Model], ASC
+			            )
+			    )
 			VAR _TextoFiltros =
 			    CONCATENATEX (
 			        FILTER (
@@ -503,7 +549,11 @@ table _medidas
 			                _FiltroSector,
 			                _FiltroArteria,
 			                _FiltroMunicipis,
-			                _FiltroMaterial
+			                _FiltroMaterial,
+			                _FiltroMarcaComptador,
+			                _FiltroTipusComptador,
+			                _FiltroDiametre,
+			                _FiltroModel
 			            },
 			            NOT ISBLANK ( [Value] )
 			        ),
@@ -10212,6 +10262,384 @@ table _medidas
 			    "[" & _Metrica & "]"
 			        & " | Longitud: " & LEN ( _Metrica )
 		lineageTag: f162fe03-2bf9-47da-a62c-23dc36e118d7
+
+	measure Destino_ANR_Escomeses =
+			
+			IF (
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] ) = "12 Mesos",
+			    [Objectiu_Anual],
+			    [kpi_anr_l_esc_dia_switch_1m]
+			)
+		lineageTag: 7ca422cc-5625-4a49-b329-dfd28770fced
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Destino_ANR_Km =
+			
+			VAR Periodo =
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			RETURN
+			    SWITCH (
+			        Periodo,
+			        "12 Mesos", [Objectiu_Anual],
+			        "Mensual", [ANR_Km_VS_Targeta],
+			        [kpi_anr_m3_km_dia_switch_1m]
+			    )
+		lineageTag: f7a243be-cd37-4324-a378-61185ef3ff0f
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Destino_ANR_Subministraments =
+			
+			VAR Periodo =
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			RETURN
+			    SWITCH (
+			        Periodo,
+			        "12 Mesos", [Objectiu_Anual],
+			        "Mensual", [ANR_Subministraments_VS_Targeta],
+			        [kpi_anr_l_subm_dia_switch_1m]
+			    )
+		lineageTag: 5ba7bad6-b933-48ad-9265-65d11fcbd23c
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Etiqueta_Destino_ANR =
+			
+			IF (
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] ) = "12 Mesos",
+			    "Objectiu",
+			    "VS"
+			)
+		lineageTag: 4e121ea6-ca25-4558-bb7e-cee0249c425e
+
+	measure Texto_Destino_ANR_Escomeses =
+			
+			VAR Periodo =
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR Referencia =
+			    [Destino_ANR_Escomeses]
+			VAR MesesConValor =
+			    FILTER (
+			        ADDCOLUMNS (
+			            ALLSELECTED ( dim_calendario[anio_mes] ),
+			            "@Actual", CALCULATE ( [kpi_anr_l_esc_dia_switch] ),
+			            "@Fecha", CALCULATE ( MAX ( dim_calendario[Date] ) )
+			        ),
+			        NOT ISBLANK ( [@Actual] )
+			    )
+			VAR Actual =
+			    MAXX (
+			        TOPN ( 1, MesesConValor, [@Fecha], DESC ),
+			        [@Actual]
+			    )
+			VAR Porcentaje =
+			    IF (
+			        NOT ISBLANK ( Actual ),
+			        DIVIDE ( Referencia - Actual, Referencia )
+			    )
+			VAR Etiqueta =
+			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			RETURN
+			    IF (
+			        NOT ISBLANK ( Referencia ),
+			        Etiqueta
+			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
+			            & IF (
+			                Periodo <> "12 Mesos"
+			                    && NOT ISBLANK ( Porcentaje ),
+			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
+			                ""
+			            )
+			    )
+		lineageTag: df3f5af3-1263-46f3-8a40-41f2e03838b6
+
+	measure Texto_Destino_ANR_Km =
+			
+			VAR Periodo =
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR Referencia =
+			    [Destino_ANR_Km]
+			VAR MesesConValor =
+			    FILTER (
+			        ADDCOLUMNS (
+			            ALLSELECTED ( dim_calendario[anio_mes] ),
+			            "@Actual", CALCULATE ( [kpi_anr_m3_km_dia_switch] ),
+			            "@Fecha", CALCULATE ( MAX ( dim_calendario[Date] ) )
+			        ),
+			        NOT ISBLANK ( [@Actual] )
+			    )
+			VAR Actual =
+			    MAXX (
+			        TOPN ( 1, MesesConValor, [@Fecha], DESC ),
+			        [@Actual]
+			    )
+			VAR Porcentaje =
+			    IF (
+			        NOT ISBLANK ( Actual ),
+			        DIVIDE ( Referencia - Actual, Referencia )
+			    )
+			VAR Etiqueta =
+			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			RETURN
+			    IF (
+			        NOT ISBLANK ( Referencia ),
+			        Etiqueta
+			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
+			            & IF (
+			                Periodo <> "12 Mesos"
+			                    && NOT ISBLANK ( Porcentaje ),
+			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
+			                ""
+			            )
+			    )
+		lineageTag: 83ecf661-21c4-4697-853c-d7e0c09664ca
+
+	measure Texto_Destino_ANR_Subministraments =
+			
+			VAR Periodo =
+			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR Referencia =
+			    [Destino_ANR_Subministraments]
+			VAR MesesConValor =
+			    FILTER (
+			        ADDCOLUMNS (
+			            ALLSELECTED ( dim_calendario[anio_mes] ),
+			            "@Actual", CALCULATE ( [kpi_anr_l_subm_dia_switch] ),
+			            "@Fecha", CALCULATE ( MAX ( dim_calendario[Date] ) )
+			        ),
+			        NOT ISBLANK ( [@Actual] )
+			    )
+			VAR Actual =
+			    MAXX (
+			        TOPN ( 1, MesesConValor, [@Fecha], DESC ),
+			        [@Actual]
+			    )
+			VAR Porcentaje =
+			    IF (
+			        NOT ISBLANK ( Actual ),
+			        DIVIDE ( Referencia - Actual, Referencia )
+			    )
+			VAR Etiqueta =
+			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			RETURN
+			    IF (
+			        NOT ISBLANK ( Referencia ),
+			        Etiqueta
+			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
+			            & IF (
+			                Periodo <> "12 Mesos"
+			                    && NOT ISBLANK ( Porcentaje ),
+			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
+			                ""
+			            )
+			    )
+		lineageTag: 2c43ec09-0781-4513-b2a7-c4cb904a7a18
+
+	measure ANR_Km_VS_Targeta =
+			
+			VAR UltimaFechaConDatos =
+			    MAXX (
+			        FILTER (
+			            ALLSELECTED ( dim_calendario ),
+			            NOT ISBLANK (
+			                CALCULATE ( [anr_m3_km_dia_mensual] )
+			            )
+			        ),
+			        dim_calendario[Date]
+			    )
+			RETURN
+			    IF (
+			        ISBLANK ( UltimaFechaConDatos ),
+			        BLANK (),
+			        VAR InicioMesAnteriorAnio =
+			            DATE (
+			                YEAR ( UltimaFechaConDatos ) - 1,
+			                MONTH ( UltimaFechaConDatos ),
+			                1
+			            )
+			        VAR FinMesAnteriorAnio =
+			            EOMONTH ( InicioMesAnteriorAnio, 0 )
+			        RETURN
+			            CALCULATE (
+			                [anr_m3_km_dia_mensual],
+			                FILTER (
+			                    ALL ( dim_calendario ),
+			                    dim_calendario[Date] >= InicioMesAnteriorAnio
+			                        && dim_calendario[Date] <= FinMesAnteriorAnio
+			                )
+			            )
+			    )
+		lineageTag: 737f0702-5f65-440e-af16-556822dbcbbe
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_Subministraments_VS_Targeta =
+			
+			VAR UltimaFechaConDatos =
+			    MAXX (
+			        FILTER (
+			            ALLSELECTED ( dim_calendario ),
+			            NOT ISBLANK (
+			                CALCULATE ( [anr_l_subm_dia_mensual] )
+			            )
+			        ),
+			        dim_calendario[Date]
+			    )
+			RETURN
+			    IF (
+			        ISBLANK ( UltimaFechaConDatos ),
+			        BLANK (),
+			        VAR InicioMesAnteriorAnio =
+			            DATE (
+			                YEAR ( UltimaFechaConDatos ) - 1,
+			                MONTH ( UltimaFechaConDatos ),
+			                1
+			            )
+			        VAR FinMesAnteriorAnio =
+			            EOMONTH ( InicioMesAnteriorAnio, 0 )
+			        RETURN
+			            CALCULATE (
+			                [anr_l_subm_dia_mensual],
+			                FILTER (
+			                    ALL ( dim_calendario ),
+			                    dim_calendario[Date] >= InicioMesAnteriorAnio
+			                        && dim_calendario[Date] <= FinMesAnteriorAnio
+			                )
+			            )
+			    )
+		lineageTag: 54361e4b-230e-4580-84c5-9541e3058aa3
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Valor_Avaries_Taula =
+			
+			VAR Seleccion =
+			    SELECTEDVALUE (
+			        '_parametre_avaries'[_parametre_avaries Orden]
+			    )
+			VAR Valor =
+			    SWITCH (
+			        Seleccion,
+			        0, [kpi_avaries_switch],
+			        1, [kpi_cabal_recuperat_switch],
+			        2, [kpi_km_inspeccionats_acustic_switch],
+			        3, [kpi_km_inspeccionats_heli_switch],
+			        BLANK ()
+			    )
+			RETURN
+			    IF ( Valor = 0, BLANK (), Valor )
+		lineageTag: f41bf96c-fcb1-4e95-8396-6628bfd88aee
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Titol_Sensors_Installats = ```
+			
+			VAR TotalSensors =
+			    SUM ( dim_dades_sectors[num_points] )
+			RETURN
+			    "Sensors instal·lats - Total: "
+			        & FORMAT ( COALESCE ( TotalSensors, 0 ), "#,##0", "es-ES" )
+			        
+			```
+		lineageTag: 0620d168-4a72-464e-bb94-21989a7a1166
+
+	measure Tooltip_KPI_Mapa =
+			
+			VAR seleccion =
+			    SELECTEDVALUE ( Slicer_KPI[Metrica], "RENDIMENT" )
+			VAR Valor =
+			    [Metrica_Mapa_Seleccionada]
+			RETURN
+			    IF (
+			        NOT ISBLANK ( Valor ),
+			        SWITCH (
+			            seleccion,
+			            "ANR",
+			                "ANR: " & FORMAT ( Valor, "#,##0.00", "es-ES" ) & " hm³",
+			            "RENDIMENT",
+			                "Rendiment: " & FORMAT ( Valor, "0.00%", "es-ES" ),
+			            BLANK ()
+			        )
+			    )
+		lineageTag: ecc2a746-bd54-47ea-9818-a01903104c3a
+
+	measure Valor_KPI_Taula =
+			
+			[Metrica_Mapa_Seleccionada]
+		lineageTag: b2f45748-cd6e-41dc-82c9-ac34513cd398
+
+		formatStringDefinition =
+				SWITCH (
+				    SELECTEDVALUE ( Slicer_KPI[Metrica], "RENDIMENT" ),
+				    "ANR", "#,##0.00 ""hm³""",
+				    "0.00%"
+				)
+
+	measure Color_DOP_Estable =
+			
+			VAR ValorActual =
+			    [Metrica_Color_Mapa_Gerencia]
+			
+			VAR ValoresDOP =
+			    CALCULATETABLE (
+			        ADDCOLUMNS (
+			            VALUES ( dim_dades_sectors[gerencia] ),
+			            "@Valor", CALCULATE ( [Metrica_Color_Mapa_Gerencia] )
+			        ),
+			        REMOVEFILTERS ( dim_dades_sectors[gerencia] )
+			    )
+			
+			VAR DOPConDatos =
+			    FILTER (
+			        ValoresDOP,
+			        NOT ISBLANK ( dim_dades_sectors[gerencia] )
+			            && NOT ISBLANK ( [@Valor] )
+			    )
+			
+			VAR Minimo = MINX ( DOPConDatos, [@Valor] )
+			VAR Maximo = MAXX ( DOPConDatos, [@Valor] )
+			
+			VAR Posicion =
+			    MAX (
+			        0,
+			        MIN (
+			            1,
+			            DIVIDE ( ValorActual - Minimo, Maximo - Minimo, 0.5 )
+			        )
+			    )
+			
+			VAR EsANR =
+			    SELECTEDVALUE ( Slicer_KPI[Metrica] ) = "ANR"
+			
+			-- Posicion 0: ANR más alto → rojo
+			-- Posicion 0,5: amarillo
+			-- Posicion 1: ANR más bajo → verde
+			VAR Rojo =
+			    ROUND ( 185 + ( 119 - 185 ) * Posicion, 0 )
+			
+			VAR Verde =
+			    ROUND ( 49 + ( 203 - 49 ) * Posicion, 0 )
+			
+			VAR Azul =
+			    ROUND ( 79 + ( 133 - 79 ) * Posicion, 0 )
+			VAR Hex = "0123456789ABCDEF"
+			VAR ColorHex =
+			    "#"
+			        & MID ( Hex, INT ( Rojo / 16 ) + 1, 1 )
+			        & MID ( Hex, MOD ( Rojo, 16 ) + 1, 1 )
+			        & MID ( Hex, INT ( Verde / 16 ) + 1, 1 )
+			        & MID ( Hex, MOD ( Verde, 16 ) + 1, 1 )
+			        & MID ( Hex, INT ( Azul / 16 ) + 1, 1 )
+			        & MID ( Hex, MOD ( Azul, 16 ) + 1, 1 )
+			
+			RETURN
+			    IF (
+			        ISBLANK ( ValorActual ),
+			        "#D9D9D9",
+			        ColorHex
+			    )
+		lineageTag: 82347672-de1c-4535-83e1-cf99b8c14f27
 
 	column Column
 		isHidden

@@ -27,8 +27,9 @@
                 }
               },
               "queryRef": "dim_dades_sectors.sector",
-              "nativeQueryRef": "sector",
-              "active": true
+              "nativeQueryRef": "Sector",
+              "active": true,
+              "displayName": "Sector"
             }
           ]
         },
@@ -51,8 +52,8 @@
                 }
               },
               "queryRef": "Sum(dim_dades_sectors.num_points)",
-              "nativeQueryRef": "Sensores installats",
-              "displayName": "Sensores installats"
+              "nativeQueryRef": "Sensores instal·lats",
+              "displayName": "Sensores instal·lats"
             }
           ]
         }
@@ -1035,8 +1036,13 @@
           "properties": {
             "text": {
               "expr": {
-                "Literal": {
-                  "Value": "'Sensors permanents '"
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_medidas"
+                    }
+                  },
+                  "Property": "Titol_Sensors_Installats"
                 }
               }
             },
