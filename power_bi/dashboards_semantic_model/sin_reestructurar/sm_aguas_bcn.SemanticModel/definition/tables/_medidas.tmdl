@@ -50,7 +50,7 @@ table _medidas
 			    [subministraments_mensual] * [count_dias_mes],
 			    BLANK()
 			)
-		formatString: 0.00\ %;-0.00\ %;0.00\ %
+		formatString: 0.00
 		displayFolder: anr\subm\mensual
 		lineageTag: e0720a62-8277-4ecd-80da-2a9e35bef545
 
@@ -60,7 +60,7 @@ table _medidas
 			    [anr_mensual] * 1000000,
 			    [l_km_mensual] * [count_dias_mes]
 			)
-		formatString: 0.00\ %;-0.00\ %;0.00\ %
+		formatString: 0.00
 		displayFolder: anr\mensual
 		lineageTag: 78d04585-54b5-497b-81cf-f7e36005e56a
 
@@ -433,7 +433,16 @@ table _medidas
 			                ", "
 			            )
 			    )
-			
+			VAR _FiltroGerencia_1 =
+			    IF (
+			        ISFILTERED ( dim_gerencia[gerencia] ),
+			        IF ( _NumGerencias = 1, "DOP: ", "DOP: " )
+			            & CONCATENATEX (
+			                VALUES ( dim_gerencia[gerencia] ),
+			                dim_gerencia[gerencia],
+			                ", "
+			            )
+			    )
 			VAR _NumSectores =
 			    COUNTROWS ( VALUES ( dim_dades_sectors[sector] ) )
 			
@@ -546,6 +555,7 @@ table _medidas
 			            {
 			                _FiltroFecha,
 			                _FiltroGerencia,
+			                _FiltroGerencia_1,
 			                _FiltroSector,
 			                _FiltroArteria,
 			                _FiltroMunicipis,
@@ -1355,7 +1365,7 @@ table _medidas
 		displayFolder: anr\mensual
 		lineageTag: 1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
 
-	measure anr_l_subm_dia_mensual_smly =
+	measure anr_l_subm_dia_mensual_smly_1 =
 			
 			VAR AnrSM =
 			    CALCULATE(
@@ -1385,7 +1395,25 @@ table _medidas
 		displayFolder: anr\subm\mensual
 		lineageTag: 2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e
 
-	measure anr_m3_km_dia_mensual_smly = CALCULATE([anr_m3_km_dia_mensual], DATEADD(dim_calendario[Date], -12, MONTH))
+	measure anr_m3_km_dia_mensual_smly =
+			
+			VAR Fecha = MAX(dim_calendario[Date])
+			VAR InicioAA =
+			    DATE(YEAR(Fecha) - 1, MONTH(Fecha), 1)
+			VAR FinAA =
+			    EOMONTH(InicioAA, 0)
+			RETURN
+			    IF(
+			        NOT ISBLANK(Fecha),
+			        CALCULATE(
+			            [anr_m3_km_dia_mensual],
+			            FILTER(
+			                ALL(dim_calendario),
+			                dim_calendario[Date] >= InicioAA
+			                    && dim_calendario[Date] <= FinAA
+			            )
+			        )
+			    )
 		formatString: #,0.00
 		displayFolder: anr\mensual
 		lineageTag: 3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f
@@ -5202,66 +5230,48 @@ table _medidas
 
 	measure anr_l_esc_dia_ytd =
 			
-			VAR _UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			VAR UltimaFechaConDato =
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			
-			VAR _FechaMinContexto =
-			    MIN ( dim_calendario[Date] )
-			
-			VAR _FechaMaxContexto =
-			    MAX ( dim_calendario[Date] )
-			
-			VAR _FechaFin =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( _UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			VAR _FechaInicio =
-			    DATE ( YEAR ( _FechaFin ), 1, 1 )
-			
-			VAR _PeriodoYTD =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= _FechaInicio
-			            && dim_calendario[Date] <= _FechaFin
-			    )
-			
-			VAR _AnrYTD =
-			    CALCULATE (
-			        [anr_mensual],
-			        _PeriodoYTD
-			    )
-			
-			VAR _EscomesesYTD =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES (
-			                fact_inventari_xarxa_distribucion[fecha]
-			            ),
-			            CALCULATE (
-			                SUM (
-			                    fact_inventari_xarxa_distribucion[escomeses]
+			VAR Anio =
+			    YEAR(FechaFin)
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes = DATE(Anio, NumeroMes, 1)
+			            VAR FinMes = EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_l_esc_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
 			                )
-			            )
-			        ),
-			        _PeriodoYTD
 			    )
-			
-			VAR _DiasYTD =
-			    DATEDIFF ( _FechaInicio, _FechaFin, DAY ) + 1
-			
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
+			    )
 			RETURN
-			    IF (
-			        ISBLANK ( _UltimaFechaConDato )
-			            || _FechaMinContexto > _FechaFin,
-			        BLANK (),
-			        DIVIDE (
-			            _AnrYTD * 1000000000,
-			            _EscomesesYTD * _DiasYTD
-			        )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		displayFolder: anr\ytd
 		lineageTag: cfc8d7af-fb62-4d13-ac62-092337240d2a
@@ -5269,43 +5279,51 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_l_esc_dia_lytd =
+			
 			VAR UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
-			VAR FechaFinActual =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
-			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
-			VAR PeriodoLY =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= FechaInicioLY
-			            && dim_calendario[Date] <= FechaFinLY
+			VAR AnioAnterior =
+			    YEAR(FechaFin) - 1
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, MONTH(FechaFin), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes =
+			                DATE(AnioAnterior, NumeroMes, 1)
+			            VAR FinMes =
+			                EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_l_esc_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
+			                )
 			    )
-			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
-			VAR InventarioMedioLY =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
-			            CALCULATE (
-			                SUM ( fact_inventari_xarxa_distribucion[escomeses] )
-			            )
-			        ),
-			        PeriodoLY
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
 			    )
-			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    IF (
-			        ISBLANK ( UltimaFechaConDato )
-			            || FechaMinContexto > FechaFinActual,
-			        BLANK (),
-			        DIVIDE ( AnrLY * 1000000000, InventarioMedioLY * DiasLY )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		formatString: #,0.00
 		displayFolder: anr\ytd
@@ -5335,65 +5353,48 @@ table _medidas
 
 	measure anr_m3_km_dia_ytd =
 			
-			VAR _UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			VAR UltimaFechaConDato =
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			
-			VAR _FechaMinContexto =
-			    MIN ( dim_calendario[Date] )
-			
-			VAR _FechaMaxContexto =
-			    MAX ( dim_calendario[Date] )
-			
-			VAR _FechaFin =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( _UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			
-			VAR _FechaInicio =
-			    DATE ( YEAR ( _FechaFin ), 1, 1 )
-			
-			VAR _PeriodoYTD =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= _FechaInicio
-			            && dim_calendario[Date] <= _FechaFin
-			    )
-			
-			VAR _AnrYTD =
-			    CALCULATE (
-			        [anr_mensual],
-			        _PeriodoYTD
-			    )
-			
-			VAR _KmYTD =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
-			            CALCULATE (
-			                SUM (
-			                    fact_inventari_xarxa_distribucion[xarxa]
+			VAR Anio =
+			    YEAR(FechaFin)
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes = DATE(Anio, NumeroMes, 1)
+			            VAR FinMes = EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_m3_km_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
 			                )
-			            )
-			        ),
-			        _PeriodoYTD
 			    )
-			
-			VAR _DiasYTD =
-			    DATEDIFF ( _FechaInicio, _FechaFin, DAY ) + 1
-			
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
+			    )
 			RETURN
-			    IF (
-			        ISBLANK ( _UltimaFechaConDato )
-			            || _FechaMinContexto > _FechaFin,
-			        BLANK (),
-			        DIVIDE (
-			            _AnrYTD * 1000000,
-			            _KmYTD * _DiasYTD
-			        )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		formatString: #,0.00
 		displayFolder: anr\ytd
@@ -5402,43 +5403,51 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_m3_km_dia_lytd =
+			
 			VAR UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
-			VAR FechaFinActual =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
-			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
-			VAR PeriodoLY =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= FechaInicioLY
-			            && dim_calendario[Date] <= FechaFinLY
+			VAR AnioAnterior =
+			    YEAR(FechaFin) - 1
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes =
+			                DATE(AnioAnterior, NumeroMes, 1)
+			            VAR FinMes =
+			                EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_m3_km_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
+			                )
 			    )
-			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
-			VAR InventarioMedioLY =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
-			            CALCULATE (
-			                SUM ( fact_inventari_xarxa_distribucion[xarxa] )
-			            )
-			        ),
-			        PeriodoLY
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
 			    )
-			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    IF (
-			        ISBLANK ( UltimaFechaConDato )
-			            || FechaMinContexto > FechaFinActual,
-			        BLANK (),
-			        DIVIDE ( AnrLY * 1000000, InventarioMedioLY * DiasLY )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		formatString: #,0.00
 		displayFolder: anr\diff
@@ -5468,64 +5477,48 @@ table _medidas
 
 	measure anr_l_subm_dia_ytd =
 			
-			VAR _UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			VAR UltimaFechaConDato =
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			
-			VAR _FechaMinContexto =
-			    MIN ( dim_calendario[Date] )
-			
-			VAR _FechaFin =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( _UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			
-			VAR _FechaInicio =
-			    DATE ( YEAR ( _FechaFin ), 1, 1 )
-			
-			VAR _PeriodoYTD =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= _FechaInicio
-			            && dim_calendario[Date] <= _FechaFin
-			    )
-			
-			VAR _AnrYTD =
-			    CALCULATE (
-			        [anr_mensual],
-			        _PeriodoYTD
-			    )
-			
-			VAR _SubmYTD =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES (
-			                fact_inventari_xarxa_distribucion[fecha]
-			            ),
-			            CALCULATE (
-			                SUM (
-			                    fact_inventari_xarxa_distribucion[subministraments]
+			VAR Anio =
+			    YEAR(FechaFin)
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes = DATE(Anio, NumeroMes, 1)
+			            VAR FinMes = EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_l_subm_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
 			                )
-			            )
-			        ),
-			        _PeriodoYTD
 			    )
-			
-			VAR _DiasYTD =
-			    DATEDIFF ( _FechaInicio, _FechaFin, DAY ) + 1
-			
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
+			    )
 			RETURN
-			    IF (
-			        ISBLANK ( _UltimaFechaConDato )
-			            || _FechaMinContexto > _FechaFin,
-			        BLANK (),
-			        DIVIDE (
-			            _AnrYTD * 1000000000,
-			            _SubmYTD * _DiasYTD
-			        )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		formatString: #,0.00
 		displayFolder: anr\subm\ytd
@@ -5534,43 +5527,51 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_l_subm_dia_lytd =
+			
 			VAR UltimaFechaConDato =
-			    CALCULATE (
-			        MAX ( fact_volum_cons_lliur[fecha] ),
-			        REMOVEFILTERS ( dim_calendario )
+			    CALCULATE(
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        REMOVEFILTERS(dim_calendario)
 			    )
-			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
-			VAR FechaFinActual =
-			    MIN (
-			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
-			        EOMONTH ( UltimaFechaConDato, 0 )
+			VAR FechaMinContexto =
+			    MIN(dim_calendario[Date])
+			VAR FechaFin =
+			    MIN(
+			        EOMONTH(MAX(dim_calendario[Date]), 0),
+			        EOMONTH(UltimaFechaConDato, 0)
 			    )
-			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
-			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
-			VAR PeriodoLY =
-			    FILTER (
-			        ALL ( dim_calendario ),
-			        dim_calendario[Date] >= FechaInicioLY
-			            && dim_calendario[Date] <= FechaFinLY
+			VAR AnioAnterior =
+			    YEAR(FechaFin) - 1
+			VAR Meses =
+			    ADDCOLUMNS(
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
+			        "@Ratio",
+			            VAR NumeroMes = [Value]
+			            VAR InicioMes =
+			                DATE(AnioAnterior, NumeroMes, 1)
+			            VAR FinMes =
+			                EOMONTH(InicioMes, 0)
+			            RETURN
+			                CALCULATE(
+			                    [anr_l_subm_dia_mensual],
+			                    FILTER(
+			                        ALL(dim_calendario),
+			                        dim_calendario[Date] >= InicioMes
+			                            && dim_calendario[Date] <= FinMes
+			                    )
+			                )
 			    )
-			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
-			VAR InventarioMedioLY =
-			    CALCULATE (
-			        AVERAGEX (
-			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
-			            CALCULATE (
-			                SUM ( fact_inventari_xarxa_distribucion[subministraments] )
-			            )
-			        ),
-			        PeriodoLY
+			VAR MesesConValor =
+			    COUNTROWS(
+			        FILTER(Meses, NOT ISBLANK([@Ratio]))
 			    )
-			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    IF (
-			        ISBLANK ( UltimaFechaConDato )
-			            || FechaMinContexto > FechaFinActual,
-			        BLANK (),
-			        DIVIDE ( AnrLY * 1000000000, InventarioMedioLY * DiasLY )
+			    IF(
+			        ISBLANK(UltimaFechaConDato)
+			            || FechaMinContexto > FechaFin
+			            || MesesConValor <> MONTH(FechaFin),
+			        BLANK(),
+			        SUMX(Meses, [@Ratio])
 			    )
 		formatString: #,0.00
 		displayFolder: anr\subm\ytd
@@ -5582,10 +5583,8 @@ table _medidas
 			
 			VAR Actual =
 			    [anr_l_subm_dia_mensual]
-			
 			VAR Anterior =
 			    [anr_l_subm_dia_mensual_smly]
-			
 			RETURN
 			    IF(
 			        ISBLANK(Actual) || ISBLANK(Anterior),
@@ -10284,30 +10283,22 @@ table _medidas
 
 	measure Destino_ANR_Km =
 			
-			VAR Periodo =
-			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
-			RETURN
-			    SWITCH (
-			        Periodo,
-			        "12 Mesos", [Objectiu_Anual],
-			        "Mensual", [ANR_Km_VS_Targeta],
-			        [kpi_anr_m3_km_dia_switch_1m]
-			    )
+			IF(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]) = "12 Mesos",
+			    [Objectiu_Anual],
+			    [kpi_anr_m3_km_dia_switch_1m]
+			)
 		lineageTag: f7a243be-cd37-4324-a378-61185ef3ff0f
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure Destino_ANR_Subministraments =
 			
-			VAR Periodo =
-			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
-			RETURN
-			    SWITCH (
-			        Periodo,
-			        "12 Mesos", [Objectiu_Anual],
-			        "Mensual", [ANR_Subministraments_VS_Targeta],
-			        [kpi_anr_l_subm_dia_switch_1m]
-			    )
+			IF(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]) = "12 Mesos",
+			    [Objectiu_Anual],
+			    [kpi_anr_l_subm_dia_switch_1m]
+			)
 		lineageTag: 5ba7bad6-b933-48ad-9265-65d11fcbd23c
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
@@ -10327,8 +10318,8 @@ table _medidas
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
 			VAR MostrarObjectiu =
 			    Periodo = "12 Mesos"
-			        && ISFILTERED ( dim_dades_sectors[gerencia] )
-			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
+			        && ISFILTERED ( dim_gerencia[gerencia] )
+			        && HASONEVALUE ( dim_gerencia[gerencia] )
 			VAR Referencia =
 			    IF (
 			        Periodo = "12 Mesos",
@@ -10376,8 +10367,8 @@ table _medidas
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
 			VAR MostrarObjectiu =
 			    Periodo = "12 Mesos"
-			        && ISFILTERED ( dim_dades_sectors[gerencia] )
-			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
+			        && ISFILTERED ( dim_gerencia[gerencia] )
+			        && HASONEVALUE ( dim_gerencia[gerencia] )
 			VAR Referencia =
 			    IF (
 			        Periodo = "12 Mesos",
@@ -10425,8 +10416,8 @@ table _medidas
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
 			VAR MostrarObjectiu =
 			    Periodo = "12 Mesos"
-			        && ISFILTERED ( dim_dades_sectors[gerencia] )
-			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
+			        && ISFILTERED ( dim_gerencia[gerencia] )
+			        && HASONEVALUE ( dim_gerencia[gerencia] )
 			VAR Referencia =
 			    IF (
 			        Periodo = "12 Mesos",
@@ -11592,6 +11583,571 @@ table _medidas
 		formatString: #,0.00
 		displayFolder: ANR Sheet\12 Mesos
 		lineageTag: daae08ea-8a87-42d0-9dfd-24ab4146d878
+
+	measure Prueba_seleccion_gerencia =
+			
+			IF(
+			    ISFILTERED(dim_gerencia[gerencia]),
+			    "Hay filtro de gerencia",
+			    "Sin filtro de gerencia"
+			)
+		lineageTag: eba0554d-835b-45cc-9533-8ea093d4ad10
+
+	measure ANR_General_esc =
+			
+			VAR Periodo =
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo])
+			VAR UltimaFecha =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = Periodo
+			    )
+			RETURN
+			    IF(
+			        Periodo IN {"Mensual", "12 Mesos"}
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			            prueba_anr_general[periodo] = Periodo,
+			            prueba_anr_general[fecha] = UltimaFecha
+			        )
+			    )
+		lineageTag: c22a9d71-9162-4513-826d-afb2aa8f942b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_subm =
+			
+			VAR Periodo =
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo])
+			VAR UltimaFecha =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = Periodo
+			    )
+			RETURN
+			    IF(
+			        Periodo IN {"Mensual", "12 Mesos"}
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			            prueba_anr_general[periodo] = Periodo,
+			            prueba_anr_general[fecha] = UltimaFecha
+			        )
+			    )
+		lineageTag: adb7b8a1-1755-4d97-bfe7-478ef2e80eca
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_km =
+			
+			VAR Periodo =
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo])
+			VAR UltimaFecha =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = Periodo
+			    )
+			RETURN
+			    IF(
+			        Periodo IN {"Mensual", "12 Mesos"}
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			            prueba_anr_general[periodo] = Periodo,
+			            prueba_anr_general[fecha] = UltimaFecha
+			        )
+			    )
+		lineageTag: 0ae7fcd0-161b-4725-add2-7a757e9aa087
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_esc_ytd =
+			
+			VAR FechaFin =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR FechaInicio =
+			    DATE(YEAR(FechaFin), 1, 1)
+			VAR FilasAcumuladas =
+			    CALCULATETABLE(
+			        prueba_anr_general,
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= FechaInicio
+			                && dim_calendario[Date] <= EOMONTH(FechaFin, 0)
+			        ),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR MesesConDato =
+			    COUNTROWS(
+			        FILTER(
+			            FilasAcumuladas,
+			            NOT ISBLANK(prueba_anr_general[anr_l_esc_dia])
+			        )
+			    )
+			RETURN
+			    IF(
+			        NOT ISBLANK(FechaFin)
+			            && MesesConDato = MONTH(FechaFin),
+			        SUMX(
+			            FilasAcumuladas,
+			            prueba_anr_general[anr_l_esc_dia]
+			        ),
+			        BLANK()
+			    )
+		lineageTag: 021bd050-0d6b-42d8-a30a-a608797ad80d
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_subm_ytd =
+			
+			VAR FechaFin =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR FechaInicio =
+			    DATE(YEAR(FechaFin), 1, 1)
+			VAR FilasAcumuladas =
+			    CALCULATETABLE(
+			        prueba_anr_general,
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= FechaInicio
+			                && dim_calendario[Date] <= EOMONTH(FechaFin, 0)
+			        ),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR MesesConDato =
+			    COUNTROWS(
+			        FILTER(
+			            FilasAcumuladas,
+			            NOT ISBLANK(prueba_anr_general[anr_l_subm_dia])
+			        )
+			    )
+			RETURN
+			    IF(
+			        NOT ISBLANK(FechaFin)
+			            && MesesConDato = MONTH(FechaFin),
+			        SUMX(
+			            FilasAcumuladas,
+			            prueba_anr_general[anr_l_subm_dia]
+			        ),
+			        BLANK()
+			    )
+		lineageTag: ee494eae-ac6b-40f4-b6b0-db4a0758bd6e
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_km_ytd =
+			
+			VAR FechaFin =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR FechaInicio =
+			    DATE(YEAR(FechaFin), 1, 1)
+			VAR FilasAcumuladas =
+			    CALCULATETABLE(
+			        prueba_anr_general,
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= FechaInicio
+			                && dim_calendario[Date] <= EOMONTH(FechaFin, 0)
+			        ),
+			        prueba_anr_general[periodo] = "Mensual"
+			    )
+			VAR MesesConDato =
+			    COUNTROWS(
+			        FILTER(
+			            FilasAcumuladas,
+			            NOT ISBLANK(prueba_anr_general[anr_m3_km_dia])
+			        )
+			    )
+			RETURN
+			    IF(
+			        NOT ISBLANK(FechaFin)
+			            && MesesConDato = MONTH(FechaFin),
+			        SUMX(
+			            FilasAcumuladas,
+			            prueba_anr_general[anr_m3_km_dia]
+			        ),
+			        BLANK()
+			    )
+		lineageTag: f1e1d787-65c6-4912-a475-54006b11d034
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure anr_l_subm_dia_mensual_smly =
+			
+			VAR Fecha = MAX(dim_calendario[Date])
+			VAR InicioAA =
+			    DATE(YEAR(Fecha) - 1, MONTH(Fecha), 1)
+			VAR FinAA =
+			    EOMONTH(InicioAA, 0)
+			RETURN
+			    IF(
+			        NOT ISBLANK(Fecha),
+			        CALCULATE(
+			            [anr_l_subm_dia_mensual],
+			            FILTER(
+			                ALL(dim_calendario),
+			                dim_calendario[Date] >= InicioAA
+			                    && dim_calendario[Date] <= FinAA
+			            )
+			        )
+			    )
+		lineageTag: ee3fb99c-3536-4b10-864b-fe857f310183
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_esc_diff_tarjeta =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			
+			VAR FechaDisponible =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			
+			VAR InicioMes =
+			    DATE(YEAR(FechaDisponible), MONTH(FechaDisponible), 1)
+			VAR FinMes =
+			    EOMONTH(InicioMes, 0)
+			VAR InicioAnterior =
+			    EDATE(InicioMes, -12)
+			
+			VAR ActualGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioMes
+			    )
+			
+			VAR AnteriorGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			
+			RETURN
+			    IF(
+			        ISBLANK(FechaDisponible),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_l_esc_dia_diff],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioMes
+			                        && dim_calendario[Date] <= FinMes
+			                )
+			            ),
+			            IF(
+			                ISBLANK(ActualGeneral)
+			                    || ISBLANK(AnteriorGeneral),
+			                BLANK(),
+			                ActualGeneral - AnteriorGeneral
+			            )
+			        )
+			    )
+		lineageTag: 150c09f7-e9a9-465c-b0c6-01e54c17a767
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_subm_diff_tarjeta =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			
+			VAR FechaDisponible =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			
+			VAR InicioMes =
+			    DATE(YEAR(FechaDisponible), MONTH(FechaDisponible), 1)
+			VAR FinMes =
+			    EOMONTH(InicioMes, 0)
+			VAR InicioAnterior =
+			    EDATE(InicioMes, -12)
+			
+			VAR ActualGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioMes
+			    )
+			
+			VAR AnteriorGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			
+			RETURN
+			    IF(
+			        ISBLANK(FechaDisponible),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_l_subm_dia_diff],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioMes
+			                        && dim_calendario[Date] <= FinMes
+			                )
+			            ),
+			            IF(
+			                ISBLANK(ActualGeneral)
+			                    || ISBLANK(AnteriorGeneral),
+			                BLANK(),
+			                ActualGeneral - AnteriorGeneral
+			            )
+			        )
+			    )
+		lineageTag: 6d67e1e6-45c8-4699-9a0e-2d078589c884
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_km_diff_tarjeta =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			
+			VAR FechaDisponible =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			
+			VAR InicioMes =
+			    DATE(YEAR(FechaDisponible), MONTH(FechaDisponible), 1)
+			VAR FinMes =
+			    EOMONTH(InicioMes, 0)
+			VAR InicioAnterior =
+			    EDATE(InicioMes, -12)
+			
+			VAR ActualGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioMes
+			    )
+			
+			VAR AnteriorGeneral =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			
+			RETURN
+			    IF(
+			        ISBLANK(FechaDisponible),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_m3_km_dia_diff],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioMes
+			                        && dim_calendario[Date] <= FinMes
+			                )
+			            ),
+			            IF(
+			                ISBLANK(ActualGeneral)
+			                    || ISBLANK(AnteriorGeneral),
+			                BLANK(),
+			                ActualGeneral - AnteriorGeneral
+			            )
+			        )
+			    )
+		lineageTag: d64d0501-548e-43a8-aecb-5b9a29a84c45
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_esc_mensual_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_l_esc_dia_mensual],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioAnterior
+			                        && dim_calendario[Date] <= FinAnterior
+			                )
+			            ),
+			            CALCULATE(
+			                SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			                REMOVEFILTERS(dim_calendario),
+			                prueba_anr_general[periodo] = "Mensual",
+			                prueba_anr_general[fecha] = InicioAnterior
+			            )
+			        )
+			    )
+		lineageTag: 891a24aa-d3d7-4f81-8a43-5343e5585dcf
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_subm_mensual_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_l_subm_dia_mensual],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioAnterior
+			                        && dim_calendario[Date] <= FinAnterior
+			                )
+			            ),
+			            CALCULATE(
+			                SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			                REMOVEFILTERS(dim_calendario),
+			                prueba_anr_general[periodo] = "Mensual",
+			                prueba_anr_general[fecha] = InicioAnterior
+			            )
+			        )
+			    )
+		lineageTag: e2703761-cb32-43e5-b188-88fd4f70edc4
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_km_mensual_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        IF(
+			            ConGerencia,
+			            CALCULATE(
+			                [anr_m3_km_dia_mensual],
+			                FILTER(
+			                    ALL(dim_calendario),
+			                    dim_calendario[Date] >= InicioAnterior
+			                        && dim_calendario[Date] <= FinAnterior
+			                )
+			            ),
+			            CALCULATE(
+			                SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			                REMOVEFILTERS(dim_calendario),
+			                prueba_anr_general[periodo] = "Mensual",
+			                prueba_anr_general[fecha] = InicioAnterior
+			            )
+			        )
+			    )
+		lineageTag: c8ec3abc-8bbe-4d8a-8542-abc462ea4ea7
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_General_esc_12m_anterior =
+			
+			VAR FechaActual =
+			    CALCULATE(
+			        MAX(prueba_anr_general[fecha]),
+			        prueba_anr_general[periodo] = "12 Mesos"
+			    )
+			VAR FechaAnterior =
+			    EDATE(FechaActual, -1)
+			RETURN
+			    IF(
+			        NOT ISBLANK(FechaActual),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_general[periodo] = "12 Mesos",
+			            prueba_anr_general[fecha] = FechaAnterior
+			        )
+			    )
+		lineageTag: 38ee71cb-6509-4a72-8fb4-f79ecc7d75c6
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	column Column
 		isHidden

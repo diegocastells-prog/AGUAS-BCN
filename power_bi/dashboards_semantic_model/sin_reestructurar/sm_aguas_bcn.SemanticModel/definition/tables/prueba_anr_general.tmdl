@@ -1,0 +1,116 @@
+table prueba_anr_general
+	lineageTag: fb721273-776d-45e6-bc4a-1cba36760743
+
+	column fecha
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 86e8f61c-77f1-4171-bb85-ac2372437287
+		summarizeBy: none
+		sourceColumn: fecha
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column anr_m3_km_dia
+		dataType: double
+		lineageTag: c90c6610-086c-4a69-b626-efcc91caec05
+		summarizeBy: sum
+		sourceColumn: anr_m3_km_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column anr_l_esc_dia
+		dataType: double
+		lineageTag: 6a3df411-4ed0-4390-9096-6648356a5957
+		summarizeBy: sum
+		sourceColumn: anr_l_esc_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column anr_l_subm_dia
+		dataType: double
+		lineageTag: a87505d9-5e82-44fa-bbe0-6be35fcea1b2
+		summarizeBy: sum
+		sourceColumn: anr_l_subm_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column periodo
+		dataType: string
+		lineageTag: cd0404f1-a104-48a1-9826-360093f2712d
+		summarizeBy: none
+		sourceColumn: periodo
+
+		annotation SummarizationSetBy = Automatic
+
+	partition prueba_anr_general = m
+		mode: import
+		queryGroup: Hechos
+		source =
+				let
+				    Origen = GoogleSheets.Contents(#"Indicadors ANR 2026"),
+				    Datos = Origen{
+				        [name = "Detall dades explotació", ItemKind = "Table"]
+				    }[Data],
+				
+				    ExtraerBloque = (
+				        PrimeraFila as number,
+				        ColumnaFecha as text,
+				        Periodo as text
+				    ) as table =>
+				        let
+				            Filas = Table.Range(Datos, PrimeraFila - 1, 12),
+				
+				            Columnas = Table.SelectColumns(
+				                Filas,
+				                {ColumnaFecha, "Column13", "Column14", "Column15"}
+				            ),
+				
+				            Renombradas = Table.RenameColumns(
+				                Columnas,
+				                {
+				                    {ColumnaFecha, "fecha"},
+				                    {"Column13", "anr_m3_km_dia"},
+				                    {"Column14", "anr_l_esc_dia"},
+				                    {"Column15", "anr_l_subm_dia"}
+				                }
+				            ),
+				
+				            Tipos = Table.TransformColumnTypes(
+				                Renombradas,
+				                {
+				                    {"fecha", type date},
+				                    {"anr_m3_km_dia", type number},
+				                    {"anr_l_esc_dia", type number},
+				                    {"anr_l_subm_dia", type number}
+				                },
+				                "es-ES"
+				            ),
+				
+				            ConPeriodo = Table.AddColumn(
+				                Tipos,
+				                "periodo",
+				                each Periodo,
+				                type text
+				            )
+				        in
+				            ConPeriodo,
+				
+				    Mensual = ExtraerBloque(6, "Column8", "Mensual"),
+				    DoceMeses = ExtraerBloque(22, "Column1", "12 Mesos"),
+				
+				    Resultado = Table.Combine({Mensual, DoceMeses})
+				in
+				    Resultado
+
+	annotation PBI_NavigationStepName = Navegación
+
+	annotation PBI_ResultType = Table
+

@@ -104,10 +104,26 @@ table _switchs
 			
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
-			    "Mensual", [anr_m3_km_dia_mensual],
-			    "12 Mesos", [ANR_Sheet_km_12m],
-			    "Acumulat", [anr_m3_km_dia_ytd],
-			    "Diff", [anr_m3_km_dia_diff],
+			    "Mensual",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_m3_km_dia_mensual],
+			        [ANR_General_km]
+			    ),
+			
+			"12 Mesos",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [ANR_Sheet_km_12m],
+			        [ANR_General_km]
+			    ),
+			    "Acumulat",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_m3_km_dia_ytd],
+			        [ANR_General_km_ytd]
+			    ),
+			    "Diff", [ANR_km_diff_tarjeta],
 			    BLANK()
 			)
 		formatString: #,0.00
@@ -175,37 +191,38 @@ table _switchs
 			    SWITCH (
 			        _Periodo,
 			
-			        "Mensual",
-			            IF (
-			                _EsContextoMes,
-			                [anr_l_esc_dia_mensual],
-			                IF (
-			                    NOT ISBLANK ( _UltimaFechaConDato ),
-			                    CALCULATE (
-			                        [anr_l_esc_dia_mensual],
-			                        _UltimoMes
+			       "Mensual",
+			            IF(
+			                NOT ISFILTERED(dim_gerencia[gerencia]),
+			                [ANR_General_esc],
+			                IF(
+			                    _EsContextoMes,
+			                    [anr_l_esc_dia_mensual],
+			                    IF(
+			                        NOT ISBLANK(_UltimaFechaConDato),
+			                        CALCULATE(
+			                            [anr_l_esc_dia_mensual],
+			                            _UltimoMes
+			                        )
 			                    )
 			                )
 			            ),
 			
 			        "12 Mesos",
-			            [ANR_Sheet_esc_12m],
-			
-			        "Acumulat",
-			            [anr_l_esc_dia_ytd],
-			
-			        "Diff",
-			            IF (
-			                _EsContextoMes,
-			                [anr_l_esc_dia_diff],
-			                IF (
-			                    NOT ISBLANK ( _UltimaFechaConDato ),
-			                    CALCULATE (
-			                        [anr_l_esc_dia_diff],
-			                        _UltimoMes
-			                    )
-			                )
+			            IF(
+			                ISFILTERED(dim_gerencia[gerencia]),
+			                [ANR_Sheet_esc_12m],
+			                [ANR_General_esc]
 			            ),
+			        "Acumulat",
+			        IF(
+			            ISFILTERED(dim_gerencia[gerencia]),
+			            [anr_l_esc_dia_ytd],
+			            [ANR_General_esc_ytd]
+			        ),
+			
+			       "Diff",
+			    [ANR_esc_diff_tarjeta],
 			
 			        BLANK ()
 			    )
@@ -217,10 +234,26 @@ table _switchs
 			
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
-			    "Mensual", [anr_l_subm_dia_mensual],
-			    "12 Mesos", [ANR_Sheet_subm_12m],
-			    "Acumulat", [anr_l_subm_dia_ytd],
-			    "Diff", [anr_l_subm_dia_diff],
+			   "Mensual",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_l_subm_dia_mensual],
+			        [ANR_General_subm]
+			    ),
+			
+			"12 Mesos",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [ANR_Sheet_subm_12m],
+			        [ANR_General_subm]
+			    ),
+			    "Acumulat",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_l_subm_dia_ytd],
+			        [ANR_General_subm_ytd]
+			    ),
+			    "Diff", [ANR_subm_diff_tarjeta],
 			    BLANK()
 			)
 			 
@@ -503,9 +536,14 @@ table _switchs
 			
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
-			    "Mensual", [anr_m3_km_dia_mensual_smly],
+			    "Mensual", [ANR_km_mensual_comparacion],
 			    "12 Mesos", [ANR_Sheet_km_12m_1m],
-			    "Acumulat", [anr_m3_km_dia_lytd],
+			    "Acumulat",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_m3_km_dia_lytd],
+			        BLANK()
+			    ),
 			    "Diff", [_cero_acumulat],
 			    BLANK()
 			)
@@ -513,7 +551,7 @@ table _switchs
 		displayFolder: estandarizadas
 		lineageTag: d4e5f6a7-b8c9-0d1e-2f3a-4b5c6d7e8f9a
 
-	measure kpi_anr_l_esc_dia_switch_1m =
+	measure kpi_anr_l_esc_dia_switch_1m = ```
 			
 			VAR _Periodo =
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]) & ""
@@ -540,18 +578,24 @@ table _switchs
 			SWITCH(
 			    _Periodo,
 			
-			    "Mensual",
-			        _UltimoValorSM,
+			    "Mensual", [ANR_esc_mensual_comparacion],
 			
 			    "12 Mesos",
 			        [ANR_Sheet_esc_12m_1m],
 			
-			    "Acumulat", [anr_l_esc_dia_lytd],
+			   
+			"Acumulat",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_l_esc_dia_lytd],
+			        BLANK()
+			    ),
 			
 			    "Diff", [_cero_acumulat],
 			
 			    BLANK()
 			)
+			```
 		formatString: #,0.00
 		displayFolder: anr\l_esc
 		lineageTag: e5f6a7b8-c9d0-1e2f-3a4b-5c6d7e8f9a0b
@@ -560,9 +604,14 @@ table _switchs
 			
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
-			    "Mensual", [anr_l_subm_dia_mensual_smly],
+			    "Mensual", [ANR_subm_mensual_comparacion],
 			    "12 Mesos", [ANR_Sheet_subm_12m_1m],
-			    "Acumulat", [anr_l_subm_dia_lytd],
+			    "Acumulat",
+			    IF(
+			        ISFILTERED(dim_gerencia[gerencia]),
+			        [anr_l_subm_dia_lytd],
+			        BLANK()
+			    ),
 			    "Diff", [_cero_acumulat],
 			    BLANK()
 			)
