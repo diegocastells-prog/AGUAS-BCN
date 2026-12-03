@@ -1,5 +1,5 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "2576b424bf9e4e1c6755",
   "position": {
     "x": 179.35483870967741,
@@ -20,14 +20,14 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "_switchs"
+                      "Entity": "_medidas"
                     }
                   },
-                  "Property": "kpi_l_km_switch_1m"
+                  "Property": "longitud_inventari_vs"
                 }
               },
-              "queryRef": "_switchs.kpi_l_km_switch_1m",
-              "nativeQueryRef": "kpi_l_km_switch_1m"
+              "queryRef": "_medidas.longitud_inventari_vs",
+              "nativeQueryRef": "longitud_inventari_vs"
             }
           ]
         },
@@ -38,14 +38,14 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "_switchs"
+                      "Entity": "_medidas"
                     }
                   },
-                  "Property": "kpi_l_km_switch"
+                  "Property": "longitud_inventari_km"
                 }
               },
-              "queryRef": "_switchs.kpi_l_km_switch",
-              "nativeQueryRef": "kpi_l_km_switch"
+              "queryRef": "_medidas.longitud_inventari_km",
+              "nativeQueryRef": "longitud_inventari_km"
             }
           ]
         },
@@ -291,6 +291,7 @@
           }
         },
         "type": "Advanced",
+        "howCreated": "User",
         "isLockedInViewMode": true
       },
       {
@@ -340,8 +341,51 @@
             }
           ]
         },
+        "howCreated": "User",
         "isHiddenInViewMode": true,
         "isLockedInViewMode": true
+      },
+      {
+        "name": "faa28aa08f250bef801b",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "dim_calendario"
+              }
+            },
+            "Property": "anio_mes"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "f74d0099d98e548e1175",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "_medidas"
+              }
+            },
+            "Property": "longitud_inventari_km"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "162847c896147c4b3261",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "_medidas"
+              }
+            },
+            "Property": "longitud_inventari_vs"
+          }
+        },
+        "type": "Advanced"
       }
     ]
   }

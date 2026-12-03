@@ -770,10 +770,11 @@ expression fact_rend_anr_arterias_bcn_sud_mensual =
 
 expression fact_rend_anr_arterias_bcn_nord_mensual =
 		let
-		    Source = Csv.Document(
-		        Web.Contents("https://docs.google.com/spreadsheets/d/e/2PACX-1vR302uR0UWHuftN7Gg_n5lmBV362VvX3CUFriWq-DnLdv1VDD4rdxEujWleVopHsA/pub?gid=1050118905&single=true&output=csv"),
-		        [Delimiter=",", Columns=27, Encoding=65001, QuoteStyle=QuoteStyle.None]
-		    ),
+		    Origen = GoogleSheets.Contents(#"Indicador Artèries 2026"),
+		
+		    Source = Origen{
+		        [name = "BCN Nord mensual", ItemKind = "Table"]
+		    }[Data],
 		
 		    KeepCols = Table.SelectColumns(
 		    Source,
@@ -813,11 +814,17 @@ expression fact_rend_anr_arterias_bcn_nord_mensual =
 		        "valor"
 		    ),
 		
-		    NumericValue = Table.TransformColumns(Unpivoted, {{
-		        "valor",
-		        each try Int64.From(Text.Replace(_, ",", "")) otherwise null,
-		        Int64.Type
-		    }}),
+		    NumericValue = Table.TransformColumns(
+		        Unpivoted,
+		        {{
+		            "valor",
+		            each
+		                if _ = null then null
+		                else if Text.Trim(_) = "" then null
+		                else Number.FromText(Text.Trim(_), "es-ES"),
+		            type number
+		        }}
+		    ),
 		
 		    Pivoted = Table.Pivot(
 		        NumericValue,
@@ -848,7 +855,8 @@ expression fact_rend_anr_arterias_bcn_nord_mensual =
 		
 		    FinalTypes = Table.TransformColumnTypes(
 		        AddColumns,
-		        {{"fecha", type date}}
+		        {{"fecha", type date}},
+		        "es-ES"
 		    ),
 		
 		    Result = Table.Sort(
@@ -2399,7 +2407,7 @@ expression 'LLOB G Pressio' = "https://docs.google.com/spreadsheets/d/1JJVUoHtJZ
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression ActuacionsZones2026_D = "https://docs.google.com/spreadsheets/d/1KL2iYVeSp5sq3uZMnESwiX_-aTZ0cdT0sw7VevnG-SU/edit?gid=670644000#gid=670644000" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: af42b690-e68b-4da3-868c-a92082a18b7a
@@ -2407,7 +2415,7 @@ expression ActuacionsZones2026_D = "https://docs.google.com/spreadsheets/d/1KL2i
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression ActuacionsZones2025_D = "https://docs.google.com/spreadsheets/d/1ipFAfJGrPVqCxClRGAIMg2tngsjCZrIfh9QJPRksQ5M/edit?gid=424334213#gid=424334213" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: d0c1d43a-49c8-4099-9675-269ece997012
@@ -2415,7 +2423,7 @@ expression ActuacionsZones2025_D = "https://docs.google.com/spreadsheets/d/1ipFA
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression ActuacionsZones2024_D = "https://docs.google.com/spreadsheets/d/1eK5HByx0PmNaCwBNNMEqTIEkM4rFYZRYpvoCqRLY93g/edit?gid=721733280#gid=721733280" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 6625b6a9-f8e1-47b4-b397-b978e850a61b
@@ -2423,7 +2431,7 @@ expression ActuacionsZones2024_D = "https://docs.google.com/spreadsheets/d/1eK5H
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression VolumsMensualsSectors_D = "https://docs.google.com/spreadsheets/d/1uqLwgqgbhh4r7Z36iy2Ml0_EZLrsW6xw3JXTuBhDAjs/edit?gid=1834717677#gid=1834717677" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 057964b9-87d1-4298-977a-0fbc647e9c0d
@@ -2439,7 +2447,7 @@ expression 'BES G Pressio' = "https://docs.google.com/spreadsheets/d/1NWEo4SaqS5
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'BCN G Pressio' = "https://docs.google.com/spreadsheets/d/1NknnQkvQTlpWVaHLJML1QFtsnHEDRmkFK71aCEnrR5Q/edit?gid=1464564071#gid=1464564071" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 496dabf9-9532-4f5e-b419-1bbc4acb1896
@@ -2447,7 +2455,7 @@ expression 'BCN G Pressio' = "https://docs.google.com/spreadsheets/d/1NknnQkvQTl
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression dim_art_llob_g_pressio_100ESF_CDE = ```
 		let
@@ -2758,7 +2766,7 @@ expression 'Indicadors ANR 2026' = "https://docs.google.com/spreadsheets/d/1UVjH
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression '12_S7 desembre 2025_Tfuita_Tinst' = "https://docs.google.com/spreadsheets/d/1Smti6f94yTpfa8VeXeL6tPG_Lb0xh0niMhO6Q2k4wx4" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: a029ec7f-a104-4bb2-b5bf-afa65c91cc07
@@ -2766,7 +2774,7 @@ expression '12_S7 desembre 2025_Tfuita_Tinst' = "https://docs.google.com/spreads
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression '12_S7 desembre 2026_Tfuita_Tinst' = "https://docs.google.com/spreadsheets/d/1O7h0ebzJ5aRJVApi6Ip6hY3a90C2Sl4xV6FWqZjdTGs/edit?gid=2120625374#gid=2120625374" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: a7230f4f-14af-41d0-8e49-f7d6fa54da1a
@@ -2774,7 +2782,7 @@ expression '12_S7 desembre 2026_Tfuita_Tinst' = "https://docs.google.com/spreads
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'Estimació Volums Lliurats i Dotacions Municipis AB' = "https://docs.google.com/spreadsheets/d/1SN_wEZrTHVEeGFOa4A0Ff9OfFDotwvTV8VwUrN29oao/edit?gid=342333167#gid=342333167" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 6f62bf0e-5506-4b15-966e-a77c6fdf0abd
@@ -2790,7 +2798,7 @@ expression 'Pous declarats a l''ACA' = "https://docs.google.com/spreadsheets/d/1
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'Inventari Punts de Control' = "https://docs.google.com/spreadsheets/d/1VPKzhzNcF8kPi-8vlOJsZWbkFiluKULO6YWGUxN9aVE/edit?gid=1501284738#gid=1501284738" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: f6ec824b-66fe-46ad-9ce0-17f2df7fac59
@@ -2806,7 +2814,7 @@ expression Tipus_Regul_Cabal = "https://docs.google.com/spreadsheets/d/1VPKzhzNc
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'consumos limitadores' = "https://docs.google.com/spreadsheets/d/17GwlG169_gIXqdWaXDlyOF6tcTxCoyKU4770GUY_i8I/edit?gid=992978076#gid=992978076" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 10faa92d-7c68-47e0-be0c-4d1506a67f7b
@@ -3553,7 +3561,7 @@ expression 'fraus facturats 2025' = "https://docs.google.com/spreadsheets/d/1-4T
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'fraus facturats 2026' = "https://docs.google.com/spreadsheets/d/1z6PwFbMej3HkG2ajUNktDUM3DNX5tgzU1S6ZrVY3tQw/edit?gid=1156800858#gid=1156800858" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 9cf33bf2-3f81-48d1-ad41-4c5376d33dde
@@ -3561,7 +3569,7 @@ expression 'fraus facturats 2026' = "https://docs.google.com/spreadsheets/d/1z6P
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression fact_fraus_2025 =
 		let
@@ -3665,7 +3673,7 @@ expression 'Bossa Limitadors_Canvis per DOP' = "https://docs.google.com/spreadsh
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression 'Indicador Artèries 2026' = "https://docs.google.com/spreadsheets/d/1hJoe9e8G10kRrs8PRIJ4oy9XCHR4xZWb14bcG9cmcgY/edit?gid=534203927#gid=534203927" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: 566b5af9-0605-498a-9410-dbf161658451
@@ -3705,7 +3713,7 @@ expression '04 Seguiment pla Canvis 2026v4+NO ÈXITS+OM' = "https://docs.google.
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Text
+	annotation PBI_ResultType = Exception
 
 expression Z_Sectors_2023_2025 = "https://docs.google.com/spreadsheets/d/1ZvYN5_c0AIVTgXhQgC5y3g1QN9i8xr9YGskrJM3w62U/edit?gid=1103572248#gid=1103572248" meta [IsParameterQuery=true, Type="Any", IsParameterQueryRequired=true]
 	lineageTag: f276709c-9b4c-4f91-8649-8a0cc82d8a47
@@ -3729,7 +3737,7 @@ expression 'Marques i models de comptadors' = "https://docs.google.com/spreadshe
 
 	annotation PBI_NavigationStepName = Navegación
 
-	annotation PBI_ResultType = Exception
+	annotation PBI_ResultType = Text
 
 expression dim_marca_modelo =
 		let

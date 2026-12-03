@@ -663,15 +663,16 @@ table _medidas
 			VAR RTH = [rth_distribucion_mensual]
 			VAR DeltaQminVsVolum = [delta_qmin_mensual] - [delta_volum_consumit_distribucion_mensual]
 			VAR ZeroSensorsFuitesOrtomat = SUM(dim_dades_sectors[num_points]) = 0
+			VAR ZeroKmInspeccionatsHeli = SUM(fact_actuacions_zones[km_inspeccionats_heli]) > 0
 			RETURN
 			SWITCH(
 			    TRUE(),
-			    RTH < 0.85 && ( DeltaQminVsVolum > 0.02 && ZeroSensorsFuitesOrtomat ), "Fuites", 
+			    RTH < 0.85 && ( DeltaQminVsVolum > 0.02 && ZeroSensorsFuitesOrtomat && ZeroKmInspeccionatsHeli ), "Fuites", 
 			    "Sense Fuites"
 			)
 			
 			// menos de 85 y 
-			//      variacion >2% y no hay sensores
+			//      variacion >2% y no hay sensores ni pasado helio 
 			//esto es fuga
 			
 			```
@@ -5268,48 +5269,43 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_l_esc_dia_lytd =
-			
-			VAR _FechaMaxContexto =
-			    MAX('dim_calendario'[Date])
-			
-			VAR _FechaFinLY =
-			    EDATE(_FechaMaxContexto, -12)
-			
-			VAR _FechaInicioLY =
-			    DATE(YEAR(_FechaFinLY), 1, 1)
-			
-			VAR _AnrLYTD =
-			    CALCULATE(
-			        [anr_mensual],
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            _FechaInicioLY,
-			            _FechaFinLY
-			        )
+			VAR UltimaFechaConDato =
+			    CALCULATE (
+			        MAX ( fact_volum_cons_lliur[fecha] ),
+			        REMOVEFILTERS ( dim_calendario )
 			    )
-			
-			VAR _EscomesesLYTD =
-			    CALCULATE(
-			        AVERAGE('fact_inventari_xarxa_distribucion'[escomeses]),
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            _FechaInicioLY,
-			            _FechaFinLY
-			        )
+			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
+			VAR FechaFinActual =
+			    MIN (
+			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
+			        EOMONTH ( UltimaFechaConDato, 0 )
 			    )
-			
-			VAR _DiasLYTD =
-			    DATEDIFF(
-			        _FechaInicioLY,
-			        _FechaFinLY,
-			        DAY
-			    ) + 1
-			
+			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
+			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
+			VAR PeriodoLY =
+			    FILTER (
+			        ALL ( dim_calendario ),
+			        dim_calendario[Date] >= FechaInicioLY
+			            && dim_calendario[Date] <= FechaFinLY
+			    )
+			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
+			VAR InventarioMedioLY =
+			    CALCULATE (
+			        AVERAGEX (
+			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
+			            CALCULATE (
+			                SUM ( fact_inventari_xarxa_distribucion[escomeses] )
+			            )
+			        ),
+			        PeriodoLY
+			    )
+			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    DIVIDE(
-			        _AnrLYTD * 1000000000,
-			        _EscomesesLYTD * _DiasLYTD,
-			        BLANK()
+			    IF (
+			        ISBLANK ( UltimaFechaConDato )
+			            || FechaMinContexto > FechaFinActual,
+			        BLANK (),
+			        DIVIDE ( AnrLY * 1000000000, InventarioMedioLY * DiasLY )
 			    )
 		formatString: #,0.00
 		displayFolder: anr\ytd
@@ -5406,48 +5402,43 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_m3_km_dia_lytd =
-			
-			VAR FechaMax =
-			    MAX('dim_calendario'[Date])
-			
-			VAR FechaFinLY =
-			    EDATE(FechaMax, -12)
-			
-			VAR FechaInicioLY =
-			    DATE(YEAR(FechaFinLY), 1, 1)
-			
-			VAR AnrLYTD =
-			    CALCULATE(
-			        [anr_mensual],
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            FechaInicioLY,
-			            FechaFinLY
-			        )
+			VAR UltimaFechaConDato =
+			    CALCULATE (
+			        MAX ( fact_volum_cons_lliur[fecha] ),
+			        REMOVEFILTERS ( dim_calendario )
 			    )
-			
-			VAR KmLYTD =
-			    CALCULATE(
-			        AVERAGE(fact_inventari_xarxa_distribucion[xarxa]),
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            FechaInicioLY,
-			            FechaFinLY
-			        )
+			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
+			VAR FechaFinActual =
+			    MIN (
+			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
+			        EOMONTH ( UltimaFechaConDato, 0 )
 			    )
-			
-			VAR DiasLYTD =
-			    DATEDIFF(
-			        FechaInicioLY,
-			        FechaFinLY,
-			        DAY
-			    ) + 1
-			
+			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
+			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
+			VAR PeriodoLY =
+			    FILTER (
+			        ALL ( dim_calendario ),
+			        dim_calendario[Date] >= FechaInicioLY
+			            && dim_calendario[Date] <= FechaFinLY
+			    )
+			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
+			VAR InventarioMedioLY =
+			    CALCULATE (
+			        AVERAGEX (
+			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
+			            CALCULATE (
+			                SUM ( fact_inventari_xarxa_distribucion[xarxa] )
+			            )
+			        ),
+			        PeriodoLY
+			    )
+			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    DIVIDE(
-			        AnrLYTD * 1000000,
-			        KmLYTD * DiasLYTD,
-			        BLANK()
+			    IF (
+			        ISBLANK ( UltimaFechaConDato )
+			            || FechaMinContexto > FechaFinActual,
+			        BLANK (),
+			        DIVIDE ( AnrLY * 1000000, InventarioMedioLY * DiasLY )
 			    )
 		formatString: #,0.00
 		displayFolder: anr\diff
@@ -5543,48 +5534,43 @@ table _medidas
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
 	measure anr_l_subm_dia_lytd =
-			
-			VAR FechaMax =
-			    MAX('dim_calendario'[Date])
-			
-			VAR FechaFinLY =
-			    EDATE(FechaMax, -12)
-			
-			VAR FechaInicioLY =
-			    DATE(YEAR(FechaFinLY), 1, 1)
-			
-			VAR AnrLYTD =
-			    CALCULATE(
-			        [anr_mensual],
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            FechaInicioLY,
-			            FechaFinLY
-			        )
+			VAR UltimaFechaConDato =
+			    CALCULATE (
+			        MAX ( fact_volum_cons_lliur[fecha] ),
+			        REMOVEFILTERS ( dim_calendario )
 			    )
-			
-			VAR SubmLYTD =
-			    CALCULATE(
-			        AVERAGE(fact_inventari_xarxa_distribucion[subministraments]),
-			        DATESBETWEEN(
-			            'dim_calendario'[Date],
-			            FechaInicioLY,
-			            FechaFinLY
-			        )
+			VAR FechaMinContexto = MIN ( dim_calendario[Date] )
+			VAR FechaFinActual =
+			    MIN (
+			        EOMONTH ( MAX ( dim_calendario[Date] ), 0 ),
+			        EOMONTH ( UltimaFechaConDato, 0 )
 			    )
-			
-			VAR DiasLYTD =
-			    DATEDIFF(
-			        FechaInicioLY,
-			        FechaFinLY,
-			        DAY
-			    ) + 1
-			
+			VAR FechaFinLY = EOMONTH ( FechaFinActual, -12 )
+			VAR FechaInicioLY = DATE ( YEAR ( FechaFinLY ), 1, 1 )
+			VAR PeriodoLY =
+			    FILTER (
+			        ALL ( dim_calendario ),
+			        dim_calendario[Date] >= FechaInicioLY
+			            && dim_calendario[Date] <= FechaFinLY
+			    )
+			VAR AnrLY = CALCULATE ( [anr_mensual], PeriodoLY )
+			VAR InventarioMedioLY =
+			    CALCULATE (
+			        AVERAGEX (
+			            VALUES ( fact_inventari_xarxa_distribucion[fecha] ),
+			            CALCULATE (
+			                SUM ( fact_inventari_xarxa_distribucion[subministraments] )
+			            )
+			        ),
+			        PeriodoLY
+			    )
+			VAR DiasLY = DATEDIFF ( FechaInicioLY, FechaFinLY, DAY ) + 1
 			RETURN
-			    DIVIDE(
-			        AnrLYTD * 1000000000,
-			        SubmLYTD * DiasLYTD,
-			        BLANK()
+			    IF (
+			        ISBLANK ( UltimaFechaConDato )
+			            || FechaMinContexto > FechaFinActual,
+			        BLANK (),
+			        DIVIDE ( AnrLY * 1000000000, InventarioMedioLY * DiasLY )
 			    )
 		formatString: #,0.00
 		displayFolder: anr\subm\ytd
@@ -6340,7 +6326,7 @@ table _medidas
 			    _FechaMaxContexto < _FechaInicio
 			        || _FechaMinContexto > _FechaFin,
 			    BLANK (),
-			    DIVIDE ( _Valor, 1000000 )
+			_Valor
 			)
 			```
 		displayFolder: actuacions\cabals\q_min\ytd
@@ -6369,15 +6355,15 @@ table _medidas
 			VAR _Valor =
 			    CALCULATE (
 			        [q_min_mensual],
-			        DATESBETWEEN (
-			            'dim_calendario'[Date],
-			            _FechaInicioLY,
-			            _FechaMaxContexto
-			        )
+			       DATESBETWEEN (
+			    'dim_calendario'[Date],
+			    _FechaInicioLY,
+			    _FechaFinLY
+			)
 			    )
 			
 			RETURN
-			    DIVIDE ( _Valor, 1000000 )
+			_Valor
 			
 			```
 		displayFolder: actuacions\cabals\q_min\ytd
@@ -7586,17 +7572,39 @@ table _medidas
 		lineageTag: af1fb4d2-31fb-43fd-a9f7-91af2f15e1ab
 
 	measure filtro_transport =
-			
-			VAR _FilasConConsumo =
-			    COUNTROWS(
-			        FILTER(
-			            fact_rend_anr_arterias,
-			            NOT ISBLANK(fact_rend_anr_arterias[sortit_m3])
-			                && fact_rend_anr_arterias[sortit_m3] <> 0
+			VAR HayArteria = [transport_arteria_seleccionada]
+			VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+			VAR FilasConDatos =
+			    IF(
+			        HayArteria,
+			        IF(
+			            Periodo = "12 Mesos",
+			            COUNTROWS(
+			                FILTER(
+			                    fact_transport_arterias_12m,
+			                    NOT ISBLANK(fact_transport_arterias_12m[entrat_12m_m3])
+			                        && NOT ISBLANK(fact_transport_arterias_12m[sortit_12m_m3])
+			                )
+			            ),
+			            COUNTROWS(
+			                FILTER(
+			                    fact_rend_anr_arterias,
+			                    NOT ISBLANK(fact_rend_anr_arterias[entrat_m3])
+			                        && NOT ISBLANK(fact_rend_anr_arterias[sortit_m3])
+			                )
+			            )
+			        ),
+			        COUNTROWS(
+			            FILTER(
+			                fact_transport,
+			                NOT ISBLANK(fact_transport[volum_lliurat_m3])
+			                    && NOT ISBLANK(fact_transport[volum_distribucio_m3])
+			                    && NOT ISBLANK(fact_transport[autoconsum_m3])
+			            )
 			        )
 			    )
 			RETURN
-			    IF(_FilasConConsumo > 0, 1, 0)
+			    IF(FilasConDatos > 0, 1, 0)
 		formatString: 0
 		displayFolder: Filtros
 		lineageTag: ef7f77d2-c02a-4c90-9c73-f65657fd3ad6
@@ -10317,8 +10325,16 @@ table _medidas
 			
 			VAR Periodo =
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR MostrarObjectiu =
+			    Periodo = "12 Mesos"
+			        && ISFILTERED ( dim_dades_sectors[gerencia] )
+			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
 			VAR Referencia =
-			    [Destino_ANR_Escomeses]
+			    IF (
+			        Periodo = "12 Mesos",
+			        IF ( MostrarObjectiu, [Objectiu_Anual], [kpi_anr_l_esc_dia_switch_1m] ),
+			        [Destino_ANR_Escomeses]
+			    )
 			VAR MesesConValor =
 			    FILTER (
 			        ADDCOLUMNS (
@@ -10339,14 +10355,14 @@ table _medidas
 			        DIVIDE ( Referencia - Actual, Referencia )
 			    )
 			VAR Etiqueta =
-			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			    IF ( MostrarObjectiu, "Objectiu: ", "VS: " )
 			RETURN
 			    IF (
 			        NOT ISBLANK ( Referencia ),
 			        Etiqueta
 			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
 			            & IF (
-			                Periodo <> "12 Mesos"
+			                NOT MostrarObjectiu
 			                    && NOT ISBLANK ( Porcentaje ),
 			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
 			                ""
@@ -10358,8 +10374,16 @@ table _medidas
 			
 			VAR Periodo =
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR MostrarObjectiu =
+			    Periodo = "12 Mesos"
+			        && ISFILTERED ( dim_dades_sectors[gerencia] )
+			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
 			VAR Referencia =
-			    [Destino_ANR_Km]
+			    IF (
+			        Periodo = "12 Mesos",
+			        IF ( MostrarObjectiu, [Objectiu_Anual], [kpi_anr_m3_km_dia_switch_1m] ),
+			        [Destino_ANR_Km]
+			    )
 			VAR MesesConValor =
 			    FILTER (
 			        ADDCOLUMNS (
@@ -10380,14 +10404,14 @@ table _medidas
 			        DIVIDE ( Referencia - Actual, Referencia )
 			    )
 			VAR Etiqueta =
-			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			    IF ( MostrarObjectiu, "Objectiu: ", "VS: " )
 			RETURN
 			    IF (
 			        NOT ISBLANK ( Referencia ),
 			        Etiqueta
 			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
 			            & IF (
-			                Periodo <> "12 Mesos"
+			                NOT MostrarObjectiu
 			                    && NOT ISBLANK ( Porcentaje ),
 			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
 			                ""
@@ -10399,8 +10423,16 @@ table _medidas
 			
 			VAR Periodo =
 			    SELECTEDVALUE ( dummy_slicer_periodo[Periodo] )
+			VAR MostrarObjectiu =
+			    Periodo = "12 Mesos"
+			        && ISFILTERED ( dim_dades_sectors[gerencia] )
+			        && HASONEVALUE ( dim_dades_sectors[gerencia] )
 			VAR Referencia =
-			    [Destino_ANR_Subministraments]
+			    IF (
+			        Periodo = "12 Mesos",
+			        IF ( MostrarObjectiu, [Objectiu_Anual], [kpi_anr_l_subm_dia_switch_1m] ),
+			        [Destino_ANR_Subministraments]
+			    )
 			VAR MesesConValor =
 			    FILTER (
 			        ADDCOLUMNS (
@@ -10421,14 +10453,14 @@ table _medidas
 			        DIVIDE ( Referencia - Actual, Referencia )
 			    )
 			VAR Etiqueta =
-			    IF ( Periodo = "12 Mesos", "Objectiu: ", "VS: " )
+			    IF ( MostrarObjectiu, "Objectiu: ", "VS: " )
 			RETURN
 			    IF (
 			        NOT ISBLANK ( Referencia ),
 			        Etiqueta
 			            & FORMAT ( Referencia, "#,##0.00", "es-ES" )
 			            & IF (
-			                Periodo <> "12 Mesos"
+			                NOT MostrarObjectiu
 			                    && NOT ISBLANK ( Porcentaje ),
 			                " (" & FORMAT ( Porcentaje, "0.00 %", "es-ES" ) & ")",
 			                ""
@@ -10640,6 +10672,926 @@ table _medidas
 			        ColorHex
 			    )
 		lineageTag: 82347672-de1c-4535-83e1-cf99b8c14f27
+
+	measure 'Medida 3'
+		lineageTag: e1fc437e-7512-47b2-ae9e-adbc2cb26175
+
+		annotation 43dbc3e8-3a1c-4b6f-9923-b49ff7d6691c = True
+
+	measure transport_global_lliurat_hm3 =
+			
+			DIVIDE(
+			    SUM(fact_transport[volum_lliurat_m3]),
+			    1000000
+			)
+		displayFolder: transport
+		lineageTag: defe7fed-8070-4114-beef-5ad949364a33
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure transport_global_anr_hm3 =
+			
+			DIVIDE(
+			    SUM(fact_transport[anr_origen_m3]),
+			    1000000
+			)
+		displayFolder: transport
+		lineageTag: 9cf9a0d8-e5c7-4522-8e9f-ff5897b06722
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure transport_global_sortit_hm3 =
+			DIVIDE(
+			    SUMX(
+			        fact_transport,
+			        IF(
+			            ISBLANK(fact_transport[volum_distribucio_m3])
+			                || ISBLANK(fact_transport[autoconsum_m3]),
+			            BLANK(),
+			            fact_transport[volum_distribucio_m3]
+			                + fact_transport[autoconsum_m3]
+			        )
+			    ),
+			    1000000
+			)
+		displayFolder: transport
+		lineageTag: 46f1149d-ea77-4a77-8dec-730a84d72d63
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure transport_global_rendiment =
+			
+			DIVIDE(
+			    [transport_global_sortit_hm3],
+			    [transport_global_lliurat_hm3]
+			)
+		displayFolder: transport
+		lineageTag: b9d863e9-2e36-4d7c-b58f-ef0af086481a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure transport_arteria_seleccionada =
+			
+			ISFILTERED(dim_arteria[arteria])
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		displayFolder: transport
+		lineageTag: 6767590e-cca1-4315-99ab-b090c4eb976b
+
+	measure transport_lliurat_hm3 =
+			IF(
+			    [transport_arteria_seleccionada],
+			    DIVIDE(
+			        SUM(fact_rend_anr_arterias[entrat_m3]),
+			        1000000
+			    ),
+			    [transport_global_lliurat_hm3]
+			)
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: b92fba11-47d6-449c-8598-83ec3f8a6e65
+
+	measure transport_sortit_hm3 =
+			IF(
+			    [transport_arteria_seleccionada],
+			    DIVIDE(
+			        SUM(fact_rend_anr_arterias[sortit_m3]),
+			        1000000
+			    ),
+			    [transport_global_sortit_hm3]
+			)
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 5ea7ae36-6769-40ad-8151-20accd921960
+
+	measure transport_anr_hm3 =
+			VAR Entrada = [transport_lliurat_hm3]
+			VAR Salida = [transport_sortit_hm3]
+			RETURN
+			    IF(
+			        ISBLANK(Entrada) || ISBLANK(Salida),
+			        BLANK(),
+			        Entrada - Salida
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: c73659aa-0119-4327-9a21-7744e06ba13e
+
+	measure transport_rendiment =
+			DIVIDE(
+			    [transport_sortit_hm3],
+			    [transport_lliurat_hm3]
+			)
+		formatString: 0.00%
+		displayFolder: transport
+		lineageTag: 6f9e1051-0a51-40d4-a4fd-27e3569ca4db
+
+	measure transport_titol =
+			IF(
+			    [transport_arteria_seleccionada],
+			    "Balanç d’artèries — "
+			        & CONCATENATEX(
+			            VALUES(dim_arteria[arteria]),
+			            dim_arteria[arteria],
+			            ", ",
+			            dim_arteria[arteria],
+			            ASC
+			        ),
+			    "Balanç global de transport"
+			)
+		displayFolder: transport
+		lineageTag: 889eb190-a38e-4c16-8dd0-3975a453e521
+
+	measure transport_fecha_cierre_12m =
+			IF(
+			    [transport_arteria_seleccionada],
+			    MAX(fact_transport_arterias_12m[fecha]),
+			    MAX(fact_transport[fecha])
+			)
+		formatString: dd/MM/yyyy
+		displayFolder: transport
+		lineageTag: b60fafdf-a9cf-4986-ba44-a0895ef3f03e
+
+	measure transport_lliurat_12m_hm3 =
+			VAR FechaCierre = [transport_fecha_cierre_12m]
+			VAR FechaInicio = EDATE(FechaCierre, -11)
+			RETURN
+			    IF(
+			        ISBLANK(FechaCierre),
+			        BLANK(),
+			        IF(
+			            [transport_arteria_seleccionada],
+			            CALCULATE(
+			                DIVIDE(
+			                    SUM(fact_transport_arterias_12m[entrat_12m_m3]),
+			                    1000000
+			                ),
+			                REMOVEFILTERS(dim_calendario),
+			                dim_calendario[Date] = FechaCierre
+			            ),
+			            VAR MesesDisponibles =
+			                CALCULATE(
+			                    DISTINCTCOUNT(fact_transport[fecha]),
+			                    REMOVEFILTERS(dim_calendario),
+			                    dim_calendario[Date] >= FechaInicio,
+			                    dim_calendario[Date] <= FechaCierre
+			                )
+			            RETURN
+			                IF(
+			                    MesesDisponibles = 12,
+			                    CALCULATE(
+			                        [transport_global_lliurat_hm3],
+			                        REMOVEFILTERS(dim_calendario),
+			                        dim_calendario[Date] >= FechaInicio,
+			                        dim_calendario[Date] <= FechaCierre
+			                    )
+			                )
+			        )
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 6835d600-4a83-4fa4-b3dd-482083657b6d
+
+	measure transport_sortit_12m_hm3 =
+			VAR FechaCierre = [transport_fecha_cierre_12m]
+			VAR FechaInicio = EDATE(FechaCierre, -11)
+			RETURN
+			    IF(
+			        ISBLANK(FechaCierre),
+			        BLANK(),
+			        IF(
+			            [transport_arteria_seleccionada],
+			            CALCULATE(
+			                DIVIDE(
+			                    SUM(fact_transport_arterias_12m[sortit_12m_m3]),
+			                    1000000
+			                ),
+			                REMOVEFILTERS(dim_calendario),
+			                dim_calendario[Date] = FechaCierre
+			            ),
+			            VAR MesesDisponibles =
+			                CALCULATE(
+			                    DISTINCTCOUNT(fact_transport[fecha]),
+			                    REMOVEFILTERS(dim_calendario),
+			                    dim_calendario[Date] >= FechaInicio,
+			                    dim_calendario[Date] <= FechaCierre
+			                )
+			            RETURN
+			                IF(
+			                    MesesDisponibles = 12,
+			                    CALCULATE(
+			                        [transport_global_sortit_hm3],
+			                        REMOVEFILTERS(dim_calendario),
+			                        dim_calendario[Date] >= FechaInicio,
+			                        dim_calendario[Date] <= FechaCierre
+			                    )
+			                )
+			        )
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: b267d27d-4320-48e3-8d67-23d5aa61d105
+
+	measure transport_anr_12m_hm3 =
+			VAR Entrada = [transport_lliurat_12m_hm3]
+			VAR Salida = [transport_sortit_12m_hm3]
+			RETURN
+			    IF(
+			        ISBLANK(Entrada) || ISBLANK(Salida),
+			        BLANK(),
+			        Entrada - Salida
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 4873a1d0-42d7-4124-be18-c989b818d598
+
+	measure transport_rendiment_12m =
+			DIVIDE(
+			    [transport_sortit_12m_hm3],
+			    [transport_lliurat_12m_hm3]
+			)
+		formatString: 0.00%
+		displayFolder: transport
+		lineageTag: ec02185a-ace3-461e-8a6f-e6076f2f716f
+
+	measure transport_fecha_cierre_ytd =
+			IF(
+			    [transport_arteria_seleccionada],
+			    MAX(fact_rend_anr_arterias[fecha]),
+			    MAX(fact_transport[fecha])
+			)
+		formatString: dd/MM/yyyy
+		displayFolder: transport
+		lineageTag: ef8297a3-80d7-4e0d-9a2a-ed611707ae39
+
+	measure transport_cobertura_ytd =
+			VAR FechaCierre = [transport_fecha_cierre_ytd]
+			VAR Inicio = DATE(YEAR(FechaCierre), 1, 1)
+			VAR MesesEsperados = MONTH(FechaCierre)
+			RETURN
+			    IF(
+			        ISBLANK(FechaCierre),
+			        FALSE(),
+			        IF(
+			            [transport_arteria_seleccionada],
+			            VAR MinimoMeses =
+			                MINX(
+			                    VALUES(dim_arteria[arteria]),
+			                    CALCULATE(
+			                        COALESCE(DISTINCTCOUNT(fact_rend_anr_arterias[fecha]), 0),
+			                        REMOVEFILTERS(dim_calendario),
+			                        dim_calendario[Date] >= Inicio,
+			                        dim_calendario[Date] <= FechaCierre,
+			                        NOT ISBLANK(fact_rend_anr_arterias[entrat_m3]),
+			                        NOT ISBLANK(fact_rend_anr_arterias[sortit_m3])
+			                    )
+			                )
+			            RETURN
+			                MinimoMeses = MesesEsperados,
+			            VAR MesesDisponibles =
+			                CALCULATE(
+			                    DISTINCTCOUNT(fact_transport[fecha]),
+			                    REMOVEFILTERS(dim_calendario),
+			                    dim_calendario[Date] >= Inicio,
+			                    dim_calendario[Date] <= FechaCierre,
+			                    NOT ISBLANK(fact_transport[volum_lliurat_m3]),
+			                    NOT ISBLANK(fact_transport[anr_origen_m3])
+			                )
+			            RETURN
+			                MesesDisponibles = MesesEsperados
+			        )
+			    )
+		displayFolder: transport
+		lineageTag: 33f53fa6-8489-4b1a-af1e-165b94af72de
+
+	measure transport_lliurat_ytd_hm3 =
+			VAR FechaCierre = [transport_fecha_cierre_ytd]
+			VAR Inicio = DATE(YEAR(FechaCierre), 1, 1)
+			RETURN
+			    IF(
+			        [transport_cobertura_ytd],
+			        CALCULATE(
+			            [transport_lliurat_hm3],
+			            REMOVEFILTERS(dim_calendario),
+			            dim_calendario[Date] >= Inicio,
+			            dim_calendario[Date] <= FechaCierre
+			        ),
+			        BLANK()
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 08b580d3-f896-4051-8208-704952e85c87
+
+	measure transport_sortit_ytd_hm3 =
+			VAR FechaCierre = [transport_fecha_cierre_ytd]
+			VAR Inicio = DATE(YEAR(FechaCierre), 1, 1)
+			RETURN
+			    IF(
+			        [transport_cobertura_ytd],
+			        CALCULATE(
+			            [transport_sortit_hm3],
+			            REMOVEFILTERS(dim_calendario),
+			            dim_calendario[Date] >= Inicio,
+			            dim_calendario[Date] <= FechaCierre
+			        ),
+			        BLANK()
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: f63638c9-33aa-4305-84f1-f861631e3f0d
+
+	measure transport_anr_ytd_hm3 =
+			VAR Entrada = [transport_lliurat_ytd_hm3]
+			VAR Salida = [transport_sortit_ytd_hm3]
+			RETURN
+			    IF(
+			        ISBLANK(Entrada) || ISBLANK(Salida),
+			        BLANK(),
+			        Entrada - Salida
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: c31dd13a-db82-4b16-8ea1-ab708ba882e0
+
+	measure transport_rendiment_ytd =
+			DIVIDE(
+			    [transport_sortit_ytd_hm3],
+			    [transport_lliurat_ytd_hm3]
+			)
+		formatString: 0.00%
+		displayFolder: transport
+		lineageTag: 259b7178-b414-4ff8-baa9-d24f79b66763
+
+	measure transport_fecha_cierre_diff =
+			IF(
+			    [transport_arteria_seleccionada],
+			    MAX(fact_rend_anr_arterias[fecha]),
+			    MAX(fact_transport[fecha])
+			)
+		formatString: dd/MM/yyyy
+		displayFolder: transport
+		lineageTag: 3a2d023d-0c7d-43c1-ae03-6efca30c6fd4
+
+	measure transport_cobertura_diff =
+			VAR FechaActual = [transport_fecha_cierre_diff]
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        FALSE(),
+			        IF(
+			            [transport_arteria_seleccionada],
+			            VAR MinimoMeses =
+			                MINX(
+			                    VALUES(dim_arteria[arteria]),
+			                    CALCULATE(
+			                        COALESCE(DISTINCTCOUNT(fact_rend_anr_arterias[fecha]), 0),
+			                        REMOVEFILTERS(dim_calendario),
+			                        dim_calendario[Date] IN { FechaActual, FechaAnterior },
+			                        NOT ISBLANK(fact_rend_anr_arterias[entrat_m3]),
+			                        NOT ISBLANK(fact_rend_anr_arterias[sortit_m3])
+			                    )
+			                )
+			            RETURN MinimoMeses = 2,
+			            VAR MesesDisponibles =
+			                CALCULATE(
+			                    DISTINCTCOUNT(fact_transport[fecha]),
+			                    REMOVEFILTERS(dim_calendario),
+			                    dim_calendario[Date] IN { FechaActual, FechaAnterior },
+			                    NOT ISBLANK(fact_transport[volum_lliurat_m3]),
+			                    NOT ISBLANK(fact_transport[anr_origen_m3])
+			                )
+			            RETURN MesesDisponibles = 2
+			        )
+			    )
+		displayFolder: transport
+		lineageTag: e0376647-1099-4c79-a3e7-4a2f922b3cb9
+
+	measure transport_lliurat_diff_hm3 =
+			VAR FechaActual = [transport_fecha_cierre_diff]
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			VAR ValorActual =
+			    CALCULATE(
+			        [transport_lliurat_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaActual
+			    )
+			VAR ValorAnterior =
+			    CALCULATE(
+			        [transport_lliurat_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaAnterior
+			    )
+			RETURN
+			    IF(
+			        NOT [transport_cobertura_diff]
+			            || ISBLANK(ValorActual)
+			            || ISBLANK(ValorAnterior),
+			        BLANK(),
+			        (ValorActual - ValorAnterior) * 1
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 735d4183-c7d0-41cc-a5a9-3915c0020c69
+
+	measure transport_sortit_diff_hm3 =
+			VAR FechaActual = [transport_fecha_cierre_diff]
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			VAR ValorActual =
+			    CALCULATE(
+			        [transport_sortit_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaActual
+			    )
+			VAR ValorAnterior =
+			    CALCULATE(
+			        [transport_sortit_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaAnterior
+			    )
+			RETURN
+			    IF(
+			        NOT [transport_cobertura_diff]
+			            || ISBLANK(ValorActual)
+			            || ISBLANK(ValorAnterior),
+			        BLANK(),
+			        (ValorActual - ValorAnterior) * 1
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: a71f5f9a-98d3-493d-8357-7c6125710d16
+
+	measure transport_anr_diff_hm3 =
+			VAR FechaActual = [transport_fecha_cierre_diff]
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			VAR ValorActual =
+			    CALCULATE(
+			        [transport_anr_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaActual
+			    )
+			VAR ValorAnterior =
+			    CALCULATE(
+			        [transport_anr_hm3],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaAnterior
+			    )
+			RETURN
+			    IF(
+			        NOT [transport_cobertura_diff]
+			            || ISBLANK(ValorActual)
+			            || ISBLANK(ValorAnterior),
+			        BLANK(),
+			        (ValorActual - ValorAnterior) * 1
+			    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 2042d1f5-bf22-4db2-8903-6b3b85a8a44d
+
+	measure transport_rendiment_diff_pp =
+			VAR FechaActual = [transport_fecha_cierre_diff]
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			VAR ValorActual =
+			    CALCULATE(
+			        [transport_rendiment],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaActual
+			    )
+			VAR ValorAnterior =
+			    CALCULATE(
+			        [transport_rendiment],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaAnterior
+			    )
+			RETURN
+			    IF(
+			        NOT [transport_cobertura_diff]
+			            || ISBLANK(ValorActual)
+			            || ISBLANK(ValorAnterior),
+			        BLANK(),
+			        DIVIDE(ValorActual - ValorAnterior, ValorAnterior)
+			    )
+		formatString: 0.00%
+		displayFolder: transport
+		lineageTag: e12688dc-bb87-4a6c-b016-b4d475662b2a
+
+	measure transport_lliurat_switch =
+			SWITCH(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual"),
+			    "Mensual", [transport_lliurat_hm3],
+			    "12 Mesos", [transport_lliurat_12m_hm3],
+			    "Acumulat", [transport_lliurat_ytd_hm3],
+			    "Diff", [transport_lliurat_diff_hm3],
+			    BLANK()
+			)
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: af241b81-005c-4b03-839f-e0a8f8d44b79
+
+	measure transport_sortit_switch =
+			SWITCH(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual"),
+			    "Mensual", [transport_sortit_hm3],
+			    "12 Mesos", [transport_sortit_12m_hm3],
+			    "Acumulat", [transport_sortit_ytd_hm3],
+			    "Diff", [transport_sortit_diff_hm3],
+			    BLANK()
+			)
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 87739520-62e8-45a9-ba05-8acf7bf2e835
+
+	measure transport_anr_switch =
+			SWITCH(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual"),
+			    "Mensual", [transport_anr_hm3],
+			    "12 Mesos", [transport_anr_12m_hm3],
+			    "Acumulat", [transport_anr_ytd_hm3],
+			    "Diff", [transport_anr_diff_hm3],
+			    BLANK()
+			)
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: aed9fdc8-00da-461c-9ed0-aed61afc332f
+
+	measure transport_rendiment_switch =
+			SWITCH(
+			    SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual"),
+			    "Mensual", [transport_rendiment],
+			    "12 Mesos", [transport_rendiment_12m],
+			    "Acumulat", [transport_rendiment_ytd],
+			    "Diff", [transport_rendiment_diff_pp],
+			    BLANK()
+			)
+		displayFolder: transport
+		lineageTag: 0431acc0-5ef5-48c1-a328-7d3fa39354de
+
+		formatStringDefinition = "0.00%"
+
+	measure transport_cobertura_vs =
+			VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+			VAR FechaActual =
+			    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+			VAR FechaAnterior = EDATE(FechaActual, -12)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual) || Periodo = "Diff",
+			        FALSE(),
+			        SWITCH(
+			            Periodo,
+			            "Mensual", [transport_cobertura_diff],
+			            "Acumulat",
+			                [transport_cobertura_ytd]
+			                    && CALCULATE(
+			                        [transport_cobertura_ytd],
+			                        REMOVEFILTERS(dim_calendario),
+			                        dim_calendario[Date] = FechaAnterior
+			                    ),
+			            "12 Mesos",
+			                IF(
+			                    [transport_arteria_seleccionada],
+			                    VAR MinimoCierres =
+			                        MINX(
+			                            VALUES(dim_arteria[arteria]),
+			                            CALCULATE(
+			                                COALESCE(DISTINCTCOUNT(fact_transport_arterias_12m[fecha]), 0),
+			                                REMOVEFILTERS(dim_calendario),
+			                                dim_calendario[Date] IN { FechaActual, FechaAnterior },
+			                                NOT ISBLANK(fact_transport_arterias_12m[entrat_12m_m3]),
+			                                NOT ISBLANK(fact_transport_arterias_12m[sortit_12m_m3])
+			                            )
+			                        )
+			                    RETURN MinimoCierres = 2,
+			                    VAR Inicio = EDATE(FechaActual, -23)
+			                    VAR MesesCompletos =
+			                        CALCULATE(
+			                            DISTINCTCOUNT(fact_transport[fecha]),
+			                            REMOVEFILTERS(dim_calendario),
+			                            dim_calendario[Date] >= Inicio,
+			                            dim_calendario[Date] <= FechaActual,
+			                            NOT ISBLANK(fact_transport[volum_lliurat_m3]),
+			                            NOT ISBLANK(fact_transport[anr_origen_m3])
+			                        )
+			                    RETURN MesesCompletos = 24
+			                ),
+			            FALSE()
+			        )
+			    )
+		displayFolder: transport
+		lineageTag: d3ca9cc8-c02d-4ed6-9e00-eea75b06f347
+
+	measure transport_lliurat_vs =
+						VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+						VAR FechaActual =
+						    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+						VAR FechaAnterior = EDATE(FechaActual, -12)
+						VAR Actual =
+						    CALCULATE(
+						        [transport_lliurat_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaActual
+						    )
+						VAR Anterior =
+						    CALCULATE(
+						        [transport_lliurat_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaAnterior
+						    )
+						RETURN
+						    IF(
+						        Periodo = "Diff",
+						        [_cero_acumulat],
+			    			    IF(
+			    			        NOT [transport_cobertura_vs]
+			    			            || ISBLANK(Actual)
+			    			            || ISBLANK(Anterior),
+			    			        BLANK(),
+			    			        Anterior
+			    			    )
+						    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 128748f3-3b7e-4c06-a903-62d8f6b8904a
+
+	measure transport_sortit_vs =
+						VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+						VAR FechaActual =
+						    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+						VAR FechaAnterior = EDATE(FechaActual, -12)
+						VAR Actual =
+						    CALCULATE(
+						        [transport_sortit_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaActual
+						    )
+						VAR Anterior =
+						    CALCULATE(
+						        [transport_sortit_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaAnterior
+						    )
+						RETURN
+						    IF(
+						        Periodo = "Diff",
+						        [_cero_acumulat],
+			    			    IF(
+			    			        NOT [transport_cobertura_vs]
+			    			            || ISBLANK(Actual)
+			    			            || ISBLANK(Anterior),
+			    			        BLANK(),
+			    			        Anterior
+			    			    )
+						    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: 5ea5b3cd-36cd-45b6-b98f-f75487ac9dd1
+
+	measure transport_anr_vs =
+						VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+						VAR FechaActual =
+						    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+						VAR FechaAnterior = EDATE(FechaActual, -12)
+						VAR Actual =
+						    CALCULATE(
+						        [transport_anr_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaActual
+						    )
+						VAR Anterior =
+						    CALCULATE(
+						        [transport_anr_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaAnterior
+						    )
+						RETURN
+						    IF(
+						        Periodo = "Diff",
+						        [_cero_acumulat],
+			    			    IF(
+			    			        NOT [transport_cobertura_vs]
+			    			            || ISBLANK(Actual)
+			    			            || ISBLANK(Anterior),
+			    			        BLANK(),
+			    			        Anterior
+			    			    )
+						    )
+		formatString: #,0.000
+		displayFolder: transport
+		lineageTag: d637878c-01fe-4b1c-b4ac-527fb5cd3d2a
+
+	measure transport_rendiment_vs =
+						VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+						VAR FechaActual =
+						    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+						VAR FechaAnterior = EDATE(FechaActual, -12)
+						VAR Actual =
+						    CALCULATE(
+						        [transport_rendiment_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaActual
+						    )
+						VAR Anterior =
+						    CALCULATE(
+						        [transport_rendiment_switch],
+						        REMOVEFILTERS(dim_calendario),
+						        dim_calendario[Date] = FechaAnterior
+						    )
+						RETURN
+						    IF(
+						        Periodo = "Diff",
+						        [_cero_acumulat],
+			    			    IF(
+			    			        NOT [transport_cobertura_vs]
+			    			            || ISBLANK(Actual)
+			    			            || ISBLANK(Anterior),
+			    			        BLANK(),
+			    			        Anterior
+			    			    )
+						    )
+		displayFolder: transport
+		lineageTag: a31e98af-ba08-4682-8171-f3ef7cadb00e
+
+		formatStringDefinition = "0.00%"
+
+	measure transport_rendiment_variacio_vs_pp =
+			VAR Periodo = SELECTEDVALUE(dummy_slicer_periodo[Periodo], "Mensual")
+			VAR FechaActual =
+			    IF(Periodo = "12 Mesos", [transport_fecha_cierre_12m], [transport_fecha_cierre_diff])
+			VAR Actual =
+			    CALCULATE(
+			        [transport_rendiment_switch],
+			        REMOVEFILTERS(dim_calendario),
+			        dim_calendario[Date] = FechaActual
+			    )
+			VAR Anterior = [transport_rendiment_vs]
+			RETURN
+			    IF(
+			        ISBLANK(Actual) || ISBLANK(Anterior),
+			        BLANK(),
+			        IF(Periodo = "Diff", Actual - Anterior, DIVIDE(Actual - Anterior, Anterior))
+			    )
+		formatString: 0.00%
+		displayFolder: transport
+		lineageTag: 3b8c9ade-a7aa-4643-92a7-78eee473c05c
+
+	measure longitud_inventari_km =
+			
+			DIVIDE(
+			    SUM(fact_xarxa_inventari[Longitud Xarxa (m)]),
+			    1000
+			)
+		lineageTag: 55882223-27fa-4bc1-9f32-72e171fdc841
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure longitud_inventari_vs =
+			
+			VAR Tipus =
+			    SELECTEDVALUE(fact_xarxa_inventari[Tipus_xarxa])
+			RETURN
+			    SWITCH(
+			        Tipus,
+			        "Distribució",
+			            [l_km_mensual_smly],
+			        "Transport",
+			            CALCULATE(
+			                SUM(fact_inventari_xarxa_transporte_total[xarxa]),
+			                DATEADD(dim_calendario[Date], -12, MONTH)
+			            ),
+			        BLANK()
+			    )
+		lineageTag: 3196a067-bc2d-4804-bef6-d521dc1c52e0
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Prueba_lliurat_12m =
+			
+			VAR FechaCorte = MAX(dim_calendario[Date])
+			RETURN
+			    CALCULATE(
+			        SUM(fact_volum_cons_lliur[volum_lliurat]),
+			        DATESINPERIOD(
+			            dim_calendario[Date],
+			            FechaCorte,
+			            -12,
+			            MONTH
+			        )
+			    )
+		lineageTag: b5711918-22ef-46f4-9924-7ca5ed0a1b7b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Prueba_consumit_12m =
+			
+			VAR FechaCorte = MAX(dim_calendario[Date])
+			RETURN
+			    CALCULATE(
+			        SUM(fact_volum_cons_lliur[volum_consumit]),
+			        DATESINPERIOD(
+			            dim_calendario[Date],
+			            FechaCorte,
+			            -12,
+			            MONTH
+			        )
+			    )
+		lineageTag: 59a4efaa-57d7-41ae-b922-64b8665b80ae
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_Sheet_esc_12m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			RETURN
+			    IF(
+			        HASONEVALUE(prueba_anr_explotacio[gerencia])
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_esc_dia]),
+			            prueba_anr_explotacio[fecha] = UltimaFecha
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: f554bacf-b3a0-4ad4-b7e7-1b081a7282d0
+
+	measure ANR_Sheet_esc_12m_1m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			VAR UnaGerencia = HASONEVALUE(prueba_anr_explotacio[gerencia])
+			VAR MesAnterior = EDATE(UltimaFecha, -1)
+			RETURN
+			    IF(
+			        UnaGerencia && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_esc_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = MesAnterior
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: 5312fa15-846b-4f55-9cc8-d3dd5b54b22a
+
+	measure ANR_Sheet_subm_12m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			RETURN
+			    IF(
+			        HASONEVALUE(prueba_anr_explotacio[gerencia])
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_subm_dia]),
+			            prueba_anr_explotacio[fecha] = UltimaFecha
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: c134b705-0c40-4027-9e6a-d08abe1df316
+
+	measure ANR_Sheet_subm_12m_1m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			VAR UnaGerencia = HASONEVALUE(prueba_anr_explotacio[gerencia])
+			VAR MesAnterior = EDATE(UltimaFecha, -1)
+			RETURN
+			    IF(
+			        UnaGerencia && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_subm_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = MesAnterior
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: d7563532-249a-48d9-b24a-4aa8fc386639
+
+	measure ANR_Sheet_km_12m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			RETURN
+			    IF(
+			        HASONEVALUE(prueba_anr_explotacio[gerencia])
+			            && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_m3_km_dia]),
+			            prueba_anr_explotacio[fecha] = UltimaFecha
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: 79cdaebf-01ed-4f70-bf68-9fc252ae964c
+
+	measure ANR_Sheet_km_12m_1m =
+			VAR UltimaFecha = MAX(prueba_anr_explotacio[fecha])
+			VAR UnaGerencia = HASONEVALUE(prueba_anr_explotacio[gerencia])
+			VAR MesAnterior = EDATE(UltimaFecha, -1)
+			RETURN
+			    IF(
+			        UnaGerencia && NOT ISBLANK(UltimaFecha),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_m3_km_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = MesAnterior
+			        )
+			    )
+		formatString: #,0.00
+		displayFolder: ANR Sheet\12 Mesos
+		lineageTag: daae08ea-8a87-42d0-9dfd-24ab4146d878
 
 	column Column
 		isHidden

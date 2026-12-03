@@ -1,0 +1,228 @@
+relationship AutoDetected_fa068362-ff0a-4555-84b3-340a375e0c1f
+	fromColumn: fact_perimetre_comptadors.id_marca_modelo
+	toColumn: dim_comptadors.Id_marca_modelo
+
+relationship cf211dcf-d429-fba1-2299-ce149386634f
+	fromColumn: fact_rend_anr_arterias.arteria
+	toColumn: dim_arteria.arteria
+
+relationship AutoDetected_74ffd436-f204-4be2-8b30-5e87868e85a6
+	fromColumn: fact_estadistiques_comp.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship AutoDetected_8f046edc-d717-4354-ad8e-5c9313346506
+	fromColumn: dim_arteria.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship 960c1120-09fa-bb9b-9436-e269604f0e07
+	fromColumn: fact_cabals_mínims.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship eaf14c69-fc82-c44a-754b-cfe67804b55c
+	fromColumn: dim_less_polissa_fraude.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship 4e9d30b0-9c98-f8fb-e744-8ab7c4406aa6
+	fromColumn: fact_bossa.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship AutoDetected_815c86f1-a27f-494d-adf3-02feef9e45ef
+	fromColumn: fact_inventari_xarxa_distribucion.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship e6a403eb-0d8c-bafa-1bb8-b60ea18398b0
+	fromColumn: fact_aigua_no_registrada.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship AutoDetected_aea53a7c-8815-4e81-818a-dc2669132546
+	fromColumn: dim_less_polissa_fraude.sector_id
+	toColumn: fact_volumns_sector.sector_id
+
+relationship AutoDetected_8cc92c02-d408-465e-b1a4-2148e20d310e
+	fromColumn: fact_z_sector.sector_id
+	toColumn: fact_volumns_sector.sector_id
+
+relationship c17fccfe-b9ec-f0e0-9955-c5eb785bd431
+	fromColumn: dim_dades_sectors.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship 3a91c416-5eba-20e6-c3c4-85d7c3bdac49
+	fromColumn: fact_actuacions_zones.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship caf1f8eb-e1a1-65e7-5397-a66bd05b1cfe
+	fromColumn: fact_volum_cons_lliur.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship AutoDetected_bf589676-bfd9-4235-b31d-03d515ae2e91
+	fromColumn: fact_tfuita_tinst.Gerencia
+	toColumn: dim_gerencia.gerencia
+
+relationship a1c8bca7-7f40-0223-e352-98ac2881f063
+	crossFilteringBehavior: bothDirections
+	fromColumn: fact_dades_consum.polissa_subm
+	toColumn: fact_perimetre_comptadors.polissa_subm
+
+relationship 4509abf2-cc1c-7590-979d-ac75c75243a2
+	fromColumn: fact_perimetre_comptadors.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship 1cf24e28-ab33-29ff-3bc8-f597aba875ad
+	fromColumn: fact_estim_volum_munic_pob.id_mun
+	toColumn: dim_municipio.id_mun
+
+relationship 68082355-1388-f876-ff0d-f99a626472c0
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: fact_perimetre_comptadors.polissa_subm
+	toColumn: fact_bossa.polissa_subm
+
+relationship bdb38c77-1fe2-932a-f5b2-2ede2cb4da67
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: dim_dades_sectors.gerencia_id
+	toColumn: dim_arteria.gerencia_id
+
+relationship 8cd56875-d5d1-b33c-8d74-440d7e8db344
+	fromColumn: dim_gerencia_pressio.zona_2
+	toColumn: dim_dades_sectors.sector_id
+
+relationship a9c0ea0a-b61d-eccf-ab44-f98ff78b37cc
+	isActive: false
+	fromColumn: fact_aigua_no_registrada.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship AutoDetected_66888e6a-3b9b-40bb-a598-32367026bc34
+	fromColumn: fact_consum_no_control.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship a8e2b428-85c8-573a-a6ad-3e7b7764fc29
+	fromColumn: dim_pozos.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship 2ab40d5e-3fb7-cefd-cc00-77cee1d0b94c
+	fromColumn: fact_fraus.polissa_subm
+	toColumn: dim_less_polissa_fraude.polissa_su
+
+relationship ba3f2894-8e82-41c5-4a42-1446c0cd0934
+	fromColumn: fact_xarxa_inventari.Codi
+	toColumn: dim_dades_sectors.sector_id
+
+relationship db1942ac-3c9f-751d-0de6-1fd5a1882d75
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: dim_calendario.Date
+	toColumn: fact_aigua_consum_historic.fecha
+
+relationship c28b00dc-ddae-cc09-a094-042aff7256fd
+	fromColumn: fact_estadistiques_comp.fecha
+	toColumn: dim_calendario.Date
+
+relationship 70df98a5-d27d-92ab-f90e-152ce7d20191
+	fromColumn: fact_cabals_mínims.fecha
+	toColumn: dim_calendario.Date
+
+relationship 593b7e3e-5630-319a-cf59-56fcc99d17ea
+	crossFilteringBehavior: bothDirections
+	fromColumn: fact_aigua_no_registrada.fecha
+	toColumn: dim_calendario.Date
+
+relationship 2d155cf4-eda1-bf1c-5df2-00686c2e6216
+	fromColumn: fact_vol_fraud.'Data Fi Execucio Final'
+	toColumn: dim_calendario.Date
+
+relationship 395b468d-5a37-81d8-23ad-e64f24caecf6
+	fromColumn: fact_rend_anr_arterias.fecha
+	toColumn: dim_calendario.Date
+
+relationship 6e55d5b9-0aa9-8a41-a362-c2d9965931e4
+	fromColumn: fact_volum_cons_lliur.fecha
+	toColumn: dim_calendario.Date
+
+relationship c65d628d-a1a9-a2b9-e12d-fd231356e061
+	fromColumn: fact_inventari_xarxa_transporte_total.fecha
+	toColumn: dim_calendario.Date
+
+relationship ed86575e-5d89-020f-18ca-c2483a75cb13
+	fromColumn: fact_inventari_xarxa_distribucion.fecha
+	toColumn: dim_calendario.Date
+
+relationship 7c4ee2dd-5d18-5e73-05b3-5e3f95182f54
+	fromColumn: fact_actuacions_zones.data_inici
+	toColumn: dim_calendario.Date
+
+relationship d9ea4868-2ca4-2a7a-018b-352d0a1e3057
+	isActive: false
+	fromColumn: fact_tfuita_tinst.inicio_de_averia
+	toColumn: dim_calendario.Date
+
+relationship bc67c907-f155-61a4-df8b-db4acb247d27
+	fromColumn: fact_tfuita_tinst.fin_de_averia
+	toColumn: dim_calendario.Date
+
+relationship a98bf179-c173-70bb-0bfd-92ad367372dd
+	fromColumn: fact_dades_consum.fecha
+	toColumn: dim_calendario.Date
+
+relationship bc847146-a89f-11e8-7107-7405357e7c15
+	fromColumn: fact_estim_volum_munic_pob.fecha
+	toColumn: dim_calendario.Date
+
+relationship 6a5a9ba1-3f82-3c65-ca4d-a0ac385a560e
+	fromColumn: fact_consum_no_control.Fecha
+	toColumn: dim_calendario.Date
+
+relationship 470c6aa8-cd73-79fb-1a8b-2720384d21a5
+	fromColumn: fact_fraus.data_crea_c_fra
+	toColumn: dim_calendario.Date
+
+relationship 1248447a-e038-fedf-5794-bf45a26a1a1c
+	isActive: false
+	fromColumn: fact_xarxa_inventari.data_inst
+	toColumn: dim_calendario.Date
+
+relationship AutoDetected_a7e1772e-d16c-4a79-b299-43f86cc62fa8
+	fromColumn: dim_dades_sectors_old.gerencia
+	toColumn: dim_gerencia.gerencia
+
+relationship AutoDetected_ecce285a-b687-487a-83d5-0d7df67ed7c6
+	isActive: false
+	fromColumn: dim_dades_sectors_old.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship AutoDetected_4214d0e2-4db2-48fa-bfea-8a5572918485
+	fromColumn: dim_dades_sectors_old.sector_id
+	toColumn: fact_volumns_sector.sector_id
+
+relationship AutoDetected_20d2cc2f-fd42-4192-9cbe-6dd180d0f3dd
+	fromColumn: fact_cotes_ramals.Sector
+	toColumn: dim_dades_sectors.sector_id
+
+relationship AutoDetected_8a8d2a72-6bb5-4f75-a716-090113bfbaf1
+	fromColumn: fact_cotes_ramals.Sector
+	toColumn: fact_volumns_sector.sector_id
+
+relationship 78ad7a41-e615-8158-6121-23db6cfff061
+	fromColumn: fact_vol_fraud.'Polissa Subm'
+	toColumn: dim_less_polissa_fraude.polissa_su
+
+relationship AutoDetected_b518595f-e33a-4721-808f-be1f17f5977b
+	fromColumn: fact_consum_limitadores.gerencia_id
+	toColumn: dim_gerencia.gerencia_id
+
+relationship bfbc35c2-0f0d-9ba8-5128-3076f02097f6
+	fromColumn: Aforament_Punts.sector_id
+	toColumn: dim_dades_sectors.sector_id
+
+relationship f4bc5055-db0e-4683-e5f3-9b9d0f944ddb
+	fromColumn: fact_transport.fecha
+	toColumn: dim_calendario.Date
+
+relationship AutoDetected_16adf061-5035-4950-a80a-7a59a6efe940
+	fromColumn: fact_transport_arterias_12m.arteria
+	toColumn: dim_arteria.arteria
+
+relationship f3476c57-163a-829c-06ae-c321db0097a8
+	fromColumn: fact_transport_arterias_12m.fecha
+	toColumn: dim_calendario.Date
+

@@ -1,0 +1,143 @@
+anr_l_esc_dia_acum_12m =
+VAR _FiltroDOP =
+    ISCROSSFILTERED ( dim_dades_sectors )
+        || ISCROSSFILTERED ( dim_gerencia )
+VAR _DOPs = VALUES ( dim_dades_sectors[gerencia] )
+VAR _Mes = MAX ( fact_anr_explotacio_12m[fecha] )
+VAR _Filas =
+    CALCULATETABLE (
+        fact_anr_explotacio_12m,
+        fact_anr_explotacio_12m[fecha] = _Mes,
+        TREATAS ( _DOPs, fact_anr_explotacio_12m[gerencia] )
+    )
+VAR _Validas =
+    FILTER ( _Filas, NOT ISBLANK ( fact_anr_explotacio_12m[anr_l_esc_dia] ) )
+RETURN
+    IF (
+        NOT _FiltroDOP,
+        CALCULATE (
+            SELECTEDVALUE ( fact_anr_explotacio_12m[anr_l_esc_dia] ),
+            fact_anr_explotacio_12m[fecha] = _Mes,
+            fact_anr_explotacio_12m[gerencia] = "Distribució"
+        ),
+        IF (
+            COUNTROWS ( _Validas ) <> COUNTROWS ( _DOPs ),
+            BLANK (),
+            IF (
+                COUNTROWS ( _Validas ) = 1,
+                MAXX ( _Validas, fact_anr_explotacio_12m[anr_l_esc_dia] ),
+                // ANR / sum(ANR / ratio): reconstruct source denominators.
+                // No arithmetic mean or sum of ratios across DOPs.
+                IF (
+                    COUNTROWS ( FILTER ( _Validas,
+                        fact_anr_explotacio_12m[anr_l_esc_dia] <= 0
+                            || ISBLANK ( fact_anr_explotacio_12m[anr_12m_hm3] )
+                    ) ) > 0,
+                    BLANK (),
+                    DIVIDE (
+                        SUMX ( _Validas, fact_anr_explotacio_12m[anr_12m_hm3] ),
+                        SUMX ( _Validas,
+                            DIVIDE ( fact_anr_explotacio_12m[anr_12m_hm3],
+                                fact_anr_explotacio_12m[anr_l_esc_dia] )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+anr_m3_km_dia_mitjana_12m =
+VAR _FiltroDOP =
+    ISCROSSFILTERED ( dim_dades_sectors )
+        || ISCROSSFILTERED ( dim_gerencia )
+VAR _DOPs = VALUES ( dim_dades_sectors[gerencia] )
+VAR _Mes = MAX ( fact_anr_explotacio_12m[fecha] )
+VAR _Filas =
+    CALCULATETABLE (
+        fact_anr_explotacio_12m,
+        fact_anr_explotacio_12m[fecha] = _Mes,
+        TREATAS ( _DOPs, fact_anr_explotacio_12m[gerencia] )
+    )
+VAR _Validas =
+    FILTER ( _Filas, NOT ISBLANK ( fact_anr_explotacio_12m[anr_m3_km_dia] ) )
+RETURN
+    IF (
+        NOT _FiltroDOP,
+        CALCULATE (
+            SELECTEDVALUE ( fact_anr_explotacio_12m[anr_m3_km_dia] ),
+            fact_anr_explotacio_12m[fecha] = _Mes,
+            fact_anr_explotacio_12m[gerencia] = "Distribució"
+        ),
+        IF (
+            COUNTROWS ( _Validas ) <> COUNTROWS ( _DOPs ),
+            BLANK (),
+            IF (
+                COUNTROWS ( _Validas ) = 1,
+                MAXX ( _Validas, fact_anr_explotacio_12m[anr_m3_km_dia] ),
+                // ANR / sum(ANR / ratio): reconstruct source denominators.
+                // No arithmetic mean or sum of ratios across DOPs.
+                IF (
+                    COUNTROWS ( FILTER ( _Validas,
+                        fact_anr_explotacio_12m[anr_m3_km_dia] <= 0
+                            || ISBLANK ( fact_anr_explotacio_12m[anr_12m_hm3] )
+                    ) ) > 0,
+                    BLANK (),
+                    DIVIDE (
+                        SUMX ( _Validas, fact_anr_explotacio_12m[anr_12m_hm3] ),
+                        SUMX ( _Validas,
+                            DIVIDE ( fact_anr_explotacio_12m[anr_12m_hm3],
+                                fact_anr_explotacio_12m[anr_m3_km_dia] )
+                        )
+                    )
+                )
+            )
+        )
+    )
+
+anr_l_subm_dia_mitjana_12m =
+VAR _FiltroDOP =
+    ISCROSSFILTERED ( dim_dades_sectors )
+        || ISCROSSFILTERED ( dim_gerencia )
+VAR _DOPs = VALUES ( dim_dades_sectors[gerencia] )
+VAR _Mes = MAX ( fact_anr_explotacio_12m[fecha] )
+VAR _Filas =
+    CALCULATETABLE (
+        fact_anr_explotacio_12m,
+        fact_anr_explotacio_12m[fecha] = _Mes,
+        TREATAS ( _DOPs, fact_anr_explotacio_12m[gerencia] )
+    )
+VAR _Validas =
+    FILTER ( _Filas, NOT ISBLANK ( fact_anr_explotacio_12m[anr_l_subm_dia] ) )
+RETURN
+    IF (
+        NOT _FiltroDOP,
+        CALCULATE (
+            SELECTEDVALUE ( fact_anr_explotacio_12m[anr_l_subm_dia] ),
+            fact_anr_explotacio_12m[fecha] = _Mes,
+            fact_anr_explotacio_12m[gerencia] = "Distribució"
+        ),
+        IF (
+            COUNTROWS ( _Validas ) <> COUNTROWS ( _DOPs ),
+            BLANK (),
+            IF (
+                COUNTROWS ( _Validas ) = 1,
+                MAXX ( _Validas, fact_anr_explotacio_12m[anr_l_subm_dia] ),
+                // ANR / sum(ANR / ratio): reconstruct source denominators.
+                // No arithmetic mean or sum of ratios across DOPs.
+                IF (
+                    COUNTROWS ( FILTER ( _Validas,
+                        fact_anr_explotacio_12m[anr_l_subm_dia] <= 0
+                            || ISBLANK ( fact_anr_explotacio_12m[anr_12m_hm3] )
+                    ) ) > 0,
+                    BLANK (),
+                    DIVIDE (
+                        SUMX ( _Validas, fact_anr_explotacio_12m[anr_12m_hm3] ),
+                        SUMX ( _Validas,
+                            DIVIDE ( fact_anr_explotacio_12m[anr_12m_hm3],
+                                fact_anr_explotacio_12m[anr_l_subm_dia] )
+                        )
+                    )
+                )
+            )
+        )
+    )

@@ -92,6 +92,14 @@ table fact_xarxa_inventari
 
 		annotation SummarizationSetBy = Automatic
 
+	column Tipus_xarxa
+		dataType: string
+		lineageTag: c5a5ceb8-d2ac-40b3-9aac-c1ddc90c8c9f
+		summarizeBy: none
+		sourceColumn: Tipus_xarxa
+
+		annotation SummarizationSetBy = Automatic
+
 	partition fact_xarxa_inventari = m
 		mode: import
 		queryGroup: Hechos
@@ -162,9 +170,21 @@ table fact_xarxa_inventari
 				    ),
 				    type date
 				),
-				    #"Tipo cambiado" = Table.TransformColumnTypes(#"Personalizada agregada",{{"Divisió", type text}, {"Codi", Int64.Type}, {"Sector", type text}, {"Material", type text}, {"Diàmetre", Int64.Type}, {"Longitud Xarxa (m)", type number}, {"Antiguitat Xarxa (anys)", type number}, {"Antiguitat Xarxa (dies)", type number}, {"tipo_material_Short", type text}, {"data_inst", type date}})
+				    #"Tipo cambiado" = Table.TransformColumnTypes(#"Personalizada agregada",{{"Divisió", type text}, {"Codi", Int64.Type}, {"Sector", type text}, {"Material", type text}, {"Diàmetre", Int64.Type}, {"Longitud Xarxa (m)", type number}, {"Antiguitat Xarxa (anys)", type number}, {"Antiguitat Xarxa (dies)", type number}, {"tipo_material_Short", type text}, {"data_inst", type date}}),
+				    #"Filas filtradas1" = Table.SelectRows(#"Tipo cambiado", each true),
+				    #"Personalizada agregada1" = Table.AddColumn(#"Filas filtradas1", "Personalizado", each let
+				    Divisio = Text.Trim([Divisió])
 				in
-				    #"Tipo cambiado"
+				    if Divisio = "Distribución" then "Distribució"
+				    else if List.Contains(
+				        {"Transporte", "Transporte - Anexo 1"},
+				        Divisio
+				    ) then "Transport"
+				    else null),
+				    #"Tipo cambiado1" = Table.TransformColumnTypes(#"Personalizada agregada1",{{"Personalizado", type text}}),
+				    #"Columnas con nombre cambiado" = Table.RenameColumns(#"Tipo cambiado1",{{"Personalizado", "Tipus_xarxa"}})
+				in
+				    #"Columnas con nombre cambiado"
 
 	annotation PBI_NavigationStepName = Navegación
 

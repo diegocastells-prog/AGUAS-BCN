@@ -1,10 +1,10 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
   "name": "f87d3f20df527dd2a615",
   "position": {
     "x": 179.35483870967741,
     "y": 77.41935483870968,
-    "z": 2000,
+    "z": 3000,
     "height": 86.666666666666671,
     "width": 191.11111111111111,
     "tabOrder": 2000
@@ -20,14 +20,14 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "_switchs"
+                      "Entity": "_medidas"
                     }
                   },
-                  "Property": "kpi_l_km_switch_1m"
+                  "Property": "longitud_inventari_vs"
                 }
               },
-              "queryRef": "_switchs.kpi_l_km_switch_1m",
-              "nativeQueryRef": "kpi_l_km_switch_1m"
+              "queryRef": "_medidas.longitud_inventari_vs",
+              "nativeQueryRef": "longitud_inventari_vs"
             }
           ]
         },
@@ -38,14 +38,14 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "_switchs"
+                      "Entity": "_medidas"
                     }
                   },
-                  "Property": "kpi_l_km_switch"
+                  "Property": "longitud_inventari_km"
                 }
               },
-              "queryRef": "_switchs.kpi_l_km_switch",
-              "nativeQueryRef": "kpi_l_km_switch"
+              "queryRef": "_medidas.longitud_inventari_km",
+              "nativeQueryRef": "longitud_inventari_km"
             }
           ]
         },
@@ -76,17 +76,17 @@
       "goals": [
         {
           "properties": {
-            "fontSize": {
-              "expr": {
-                "Literal": {
-                  "Value": "10D"
-                }
-              }
-            },
             "goalText": {
               "expr": {
                 "Literal": {
                   "Value": "'VS'"
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "10D"
                 }
               }
             }
@@ -114,13 +114,6 @@
               "expr": {
                 "Literal": {
                   "Value": "1D"
-                }
-              }
-            },
-            "indicatorPrecision": {
-              "expr": {
-                "Literal": {
-                  "Value": "2L"
                 }
               }
             }
@@ -291,6 +284,7 @@
           }
         },
         "type": "Advanced",
+        "howCreated": "User",
         "isLockedInViewMode": true
       },
       {
@@ -306,40 +300,7 @@
           }
         },
         "type": "Advanced",
-        "filter": {
-          "Version": 2,
-          "From": [
-            {
-              "Name": "_",
-              "Entity": "_switchs",
-              "Type": 0
-            }
-          ],
-          "Where": [
-            {
-              "Condition": {
-                "Comparison": {
-                  "ComparisonKind": 1,
-                  "Left": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Source": "_"
-                        }
-                      },
-                      "Property": "kpi_l_km_switch"
-                    }
-                  },
-                  "Right": {
-                    "Literal": {
-                      "Value": "0L"
-                    }
-                  }
-                }
-              }
-            }
-          ]
-        },
+        "howCreated": "User",
         "isHiddenInViewMode": true,
         "isLockedInViewMode": true
       }

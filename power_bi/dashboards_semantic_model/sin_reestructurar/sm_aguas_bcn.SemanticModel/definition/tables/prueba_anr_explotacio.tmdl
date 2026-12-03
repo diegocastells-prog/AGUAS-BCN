@@ -1,0 +1,146 @@
+table prueba_anr_explotacio
+	lineageTag: 7a62997e-f77f-45d7-8d0f-d185d9b3f1ce
+
+	column gerencia
+		dataType: string
+		lineageTag: df9bd4b2-39f0-454b-9885-2fd6f896cf78
+		summarizeBy: none
+		sourceColumn: gerencia
+
+		annotation SummarizationSetBy = Automatic
+
+	column fecha
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e0fbabec-b4bd-4e17-8579-283332c9104d
+		summarizeBy: none
+		sourceColumn: fecha
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column anr_m3_km_dia
+		dataType: double
+		lineageTag: c3bd242c-5053-4e1c-85b7-13e18617fd25
+		summarizeBy: sum
+		sourceColumn: anr_m3_km_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column anr_l_esc_dia
+		dataType: double
+		lineageTag: eafcbfc9-034c-41d3-a512-df20e66aefe3
+		summarizeBy: sum
+		sourceColumn: anr_l_esc_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column anr_l_subm_dia
+		dataType: double
+		lineageTag: 0a433de0-31c5-4c6b-ba2f-b76b85d9641d
+		summarizeBy: sum
+		sourceColumn: anr_l_subm_dia
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition prueba_anr_explotacio = m
+		mode: import
+		queryGroup: Hechos
+		source =
+				let
+				    Origen = GoogleSheets.Contents(#"Indicadors ANR 2026"),
+				    Datos = Origen{
+				        [name = "Detall dades explotació", ItemKind = "Table"]
+				    }[Data],
+				
+				    // Localizar la cabecera del bloque de ratios.
+				    Filas = Table.ToRecords(Datos),
+				    Posicion = List.PositionOf(
+				        List.Transform(
+				            Filas,
+				            each
+				                [Column2] = "BCN Nord"
+				                and [Column5] = "BCN Sud"
+				                and [Column8] = "La Mina + Sant Roc"
+				        ),
+				        true
+				    ),
+				
+				    Bloque =
+				        if Posicion < 0 then
+				            error "No se encuentra la cabecera del bloque ANR por gerencia."
+				        else
+				            Table.FirstN(
+				                Table.Skip(Datos, Posicion + 2),
+				                each
+				                    (try Date.From([Column1], "es-ES")
+				                     otherwise null) <> null
+				            ),
+				
+				    ExtraerGerencia = (
+				        Nombre as text,
+				        PrimeraColumna as number
+				    ) as table =>
+				        let
+				            Campos = {
+				                "Column1",
+				                "Column" & Text.From(PrimeraColumna),
+				                "Column" & Text.From(PrimeraColumna + 1),
+				                "Column" & Text.From(PrimeraColumna + 2)
+				            },
+				            Seleccion = Table.SelectColumns(Bloque, Campos),
+				            Renombradas = Table.RenameColumns(
+				                Seleccion,
+				                List.Zip({
+				                    Campos,
+				                    {
+				                        "fecha",
+				                        "anr_m3_km_dia",
+				                        "anr_l_esc_dia",
+				                        "anr_l_subm_dia"
+				                    }
+				                })
+				            ),
+				            ConGerencia = Table.AddColumn(
+				                Renombradas,
+				                "gerencia",
+				                each Nombre,
+				                type text
+				            )
+				        in
+				            ConGerencia,
+				
+				    Unidas = Table.Combine({
+				        ExtraerGerencia("Barcelona Nord", 2),
+				        ExtraerGerencia("Barcelona Sud", 5),
+				        ExtraerGerencia("La Mina + Sant Roc", 8),
+				        ExtraerGerencia("Besòs", 11),
+				        ExtraerGerencia("Llobregat Nord", 14),
+				        ExtraerGerencia("Llobregat Sud", 17)
+				    }),
+				
+				    Tipos = Table.TransformColumnTypes(
+				        Unidas,
+				        {
+				            {"fecha", type date},
+				            {"anr_m3_km_dia", type number},
+				            {"anr_l_esc_dia", type number},
+				            {"anr_l_subm_dia", type number},
+				            {"gerencia", type text}
+				        },
+				        "es-ES"
+				    )
+				in
+				    Tipos
+
+	annotation PBI_NavigationStepName = Navegación
+
+	annotation PBI_ResultType = Table
+

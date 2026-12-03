@@ -1,0 +1,217 @@
+table fact_transport_arterias_12m
+	lineageTag: d573e91d-1665-4239-9286-155a78f88162
+
+	column fecha
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 99ab5fe7-2666-45b9-acdf-217e62f2152a
+		summarizeBy: none
+		sourceColumn: fecha
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column arteria
+		dataType: string
+		lineageTag: e8289018-d2fd-4a48-be57-f10c2b754488
+		summarizeBy: none
+		sourceColumn: arteria
+
+		annotation SummarizationSetBy = Automatic
+
+	column gerencia_origen
+		dataType: string
+		lineageTag: 684e1db6-da04-488e-8e1f-ea85267fedcf
+		summarizeBy: none
+		sourceColumn: gerencia_origen
+
+		annotation SummarizationSetBy = Automatic
+
+	column entrat_12m_m3
+		dataType: double
+		lineageTag: d38d4006-cf01-4316-b883-c26216473d7e
+		summarizeBy: sum
+		sourceColumn: entrat_12m_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column sortit_12m_m3
+		dataType: double
+		lineageTag: 10d08a10-486d-4b49-a5e1-5d1de7578e28
+		summarizeBy: sum
+		sourceColumn: sortit_12m_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_transport_arterias_12m = m
+		mode: import
+		queryGroup: Hechos
+		source =
+				let
+				    Origen = GoogleSheets.Contents(#"Indicador Artèries 2026"),
+				
+				    LeerPestana = (NombrePestana as text, Gerencia as text) as table =>
+				        let
+				            Hoja = Origen{
+				                [name = NombrePestana, ItemKind = "Table"]
+				            }[Data],
+				
+				            Columnas = Table.SelectColumns(
+				                Hoja,
+				                List.Transform({1..14}, each "Column" & Text.From(_))
+				            ),
+				
+				            // La fila 4 contiene las fechas de cierre.
+				            Cabecera = Columnas{3},
+				            ColumnasMes = List.Skip(Table.ColumnNames(Columnas), 2),
+				
+				            MapaFechas = Record.FromList(
+				                List.Transform(
+				                    ColumnasMes,
+				                    each Date.From(Record.Field(Cabecera, _), "es-ES")
+				                ),
+				                ColumnasMes
+				            ),
+				
+				            Datos = Table.Skip(Columnas, 4),
+				
+				            Nombres = Table.RenameColumns(
+				                Datos,
+				                {
+				                    {"Column1", "arteria"},
+				                    {"Column2", "tipo"}
+				                }
+				            ),
+				
+				            Etiquetas = Table.TransformColumns(
+				                Nombres,
+				                {
+				                    {
+				                        "arteria",
+				                        each
+				                            if _ = null then null
+				                            else
+				                                let Texto = Text.Trim(Text.From(_))
+				                                in if Texto = "" then null else Texto,
+				                        type nullable text
+				                    },
+				                    {
+				                        "tipo",
+				                        each
+				                            if _ = null then null
+				                            else Text.Lower(Text.Trim(Text.From(_))),
+				                        type nullable text
+				                    }
+				                }
+				            ),
+				
+				            Arterias = Table.FillDown(Etiquetas, {"arteria"}),
+				
+				            FilasValidas = Table.SelectRows(
+				                Arterias,
+				                each [arteria] <> null
+				                    and Text.Upper([arteria]) <> "TOTAL"
+				                    and List.Contains(
+				                        {"entrat (m3)", "sortit (m3)"},
+				                        [tipo]
+				                    )
+				            ),
+				
+				            Despivotado = Table.UnpivotOtherColumns(
+				                FilasValidas,
+				                {"arteria", "tipo"},
+				                "columna_mes",
+				                "valor"
+				            ),
+				
+				            Numeros = Table.TransformColumns(
+				                Despivotado,
+				                {{
+				                    "valor",
+				                    each
+				                        if _ = null then null
+				                        else if Value.Is(_, type number) then _
+				                        else if Text.Trim(Text.From(_)) = "" then null
+				                        else Number.FromText(
+				                            Text.Trim(Text.From(_)),
+				                            "es-ES"
+				                        ),
+				                    type nullable number
+				                }}
+				            ),
+				
+				            ConFecha = Table.AddColumn(
+				                Numeros,
+				                "fecha",
+				                each Record.Field(MapaFechas, [columna_mes]),
+				                type date
+				            ),
+				
+				            SinColumnaMes = Table.RemoveColumns(
+				                ConFecha,
+				                {"columna_mes"}
+				            ),
+				
+				            Pivotado = Table.Pivot(
+				                SinColumnaMes,
+				                {"entrat (m3)", "sortit (m3)"},
+				                "tipo",
+				                "valor"
+				            ),
+				
+				            Volumenes = Table.RenameColumns(
+				                Pivotado,
+				                {
+				                    {"entrat (m3)", "entrat_12m_m3"},
+				                    {"sortit (m3)", "sortit_12m_m3"}
+				                }
+				            ),
+				
+				            ConGerencia = Table.AddColumn(
+				                Volumenes,
+				                "gerencia_origen",
+				                each Gerencia,
+				                type text
+				            ),
+				
+				            Resultado = Table.SelectColumns(
+				                ConGerencia,
+				                {
+				                    "fecha",
+				                    "arteria",
+				                    "gerencia_origen",
+				                    "entrat_12m_m3",
+				                    "sortit_12m_m3"
+				                }
+				            )
+				        in
+				            Resultado,
+				
+				    Union = Table.Combine({
+				        LeerPestana("Llobregat Sud 12 mesos", "Llobregat Sud"),
+				        LeerPestana("Llobregat Nord 12 mesos", "Llobregat Nord"),
+				        LeerPestana("Besòs 12 mesos", "Besòs"),
+				        LeerPestana("BCN Sud 12 mesos", "Barcelona Sud"),
+				        LeerPestana("BCN Nord 12 mesos", "Barcelona Nord"),
+				        LeerPestana("Multi DZ 12 mesos", "Multi DZ")
+				    }),
+				
+				    Ordenado = Table.Sort(
+				        Union,
+				        {
+				            {"arteria", Order.Ascending},
+				            {"fecha", Order.Ascending}
+				        }
+				    )
+				in
+				    Ordenado
+
+	annotation PBI_NavigationStepName = Navegación
+
+	annotation PBI_ResultType = Table
+

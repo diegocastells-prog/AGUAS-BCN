@@ -1,0 +1,172 @@
+table fact_transport
+	lineageTag: e1730265-c6b1-48ff-b0d3-560d4c90d47c
+
+	column fecha
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e62ee2bb-f67f-4b0e-b9a7-4101fe5b6acb
+		summarizeBy: none
+		sourceColumn: fecha
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column volum_lliurat_m3
+		dataType: double
+		lineageTag: cebf87d5-13d0-458d-bb54-27d50a17fb49
+		summarizeBy: sum
+		sourceColumn: volum_lliurat_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column volum_sectors_m3
+		dataType: double
+		lineageTag: e51ac7b2-2c56-4753-afee-75dbf3bc985b
+		summarizeBy: sum
+		sourceColumn: volum_sectors_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column volum_distribucio_nc_m3
+		dataType: double
+		lineageTag: af5a8853-61c9-40cf-8822-7e8f36dc609a
+		summarizeBy: sum
+		sourceColumn: volum_distribucio_nc_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column volum_distribucio_m3
+		dataType: double
+		lineageTag: be614373-32b1-45dd-8233-4ca8af3d414f
+		summarizeBy: sum
+		sourceColumn: volum_distribucio_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column autoconsum_m3
+		dataType: double
+		lineageTag: d8674c89-714b-4922-8861-dc8f989cc8c5
+		summarizeBy: sum
+		sourceColumn: autoconsum_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column rendiment_origen
+		dataType: double
+		lineageTag: 529cfe6f-8c66-4b91-b341-66ab124080ab
+		summarizeBy: sum
+		sourceColumn: rendiment_origen
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column anr_origen_m3
+		dataType: double
+		lineageTag: 86f9534c-8424-436b-8fe0-e822af1bbf94
+		summarizeBy: sum
+		sourceColumn: anr_origen_m3
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fact_transport = m
+		mode: import
+		queryGroup: Hechos
+		source =
+				let
+				    Origen = GoogleSheets.Contents(
+				        "https://docs.google.com/spreadsheets/d/1G50N_eyHionn6ouwopTeUt7VCAps46N3hC23pPKaUPQ/edit"
+				    ),
+				
+				    Hoja = Origen{
+				        [name = "rendiment transport", ItemKind = "Table"]
+				    }[Data],
+				
+				    // A:H: datos mensuales. Excluimos acumulados y tablas auxiliares.
+				    ColumnasMensuales = Table.SelectColumns(
+				        Hoja,
+				        List.Transform({1..8}, each "Column" & Text.From(_))
+				    ),
+				
+				    Encabezados = Table.PromoteHeaders(
+				        Table.Skip(ColumnasMensuales, 2),
+				        [PromoteAllScalars = true]
+				    ),
+				
+				    Nombres = Table.RenameColumns(
+				        Encabezados,
+				        {
+				            {"Data", "fecha"},
+				            {"Volum lliurat", "volum_lliurat_m3"},
+				            {"Volum sectors", "volum_sectors_m3"},
+				            {"Volum distribució NC", "volum_distribucio_nc_m3"},
+				            {"Volum distribució", "volum_distribucio_m3"},
+				            {"Autoconsum", "autoconsum_m3"},
+				            {"Rendiment", "rendiment_origen"},
+				            {"ANR", "anr_origen_m3"}
+				        }
+				    ),
+				
+				    // Normalizar celdas vacías sin convertirlas en ceros.
+				    Vacios = Table.ReplaceValue(
+				        Nombres,
+				        "",
+				        null,
+				        Replacer.ReplaceValue,
+				        Table.ColumnNames(Nombres)
+				    ),
+				
+				    Tipos = Table.TransformColumnTypes(
+				        Vacios,
+				        {
+				            {"fecha", type date},
+				            {"volum_lliurat_m3", type number},
+				            {"volum_sectors_m3", type number},
+				            {"volum_distribucio_nc_m3", type number},
+				            {"volum_distribucio_m3", type number},
+				            {"autoconsum_m3", type number},
+				            {"rendiment_origen", type number},
+				            {"anr_origen_m3", type number}
+				        },
+				        "es-ES"
+				    ),
+				
+				    // Excluir filas vacías y meses todavía sin datos.
+				    MesesConDatos = Table.SelectRows(
+				        Tipos,
+				        each [fecha] <> null
+				            and List.NonNullCount({
+				                [volum_lliurat_m3],
+				                [volum_sectors_m3],
+				                [volum_distribucio_nc_m3],
+				                [volum_distribucio_m3],
+				                [autoconsum_m3],
+				                [rendiment_origen],
+				                [anr_origen_m3]
+				            }) > 0
+				    ),
+				
+				    Ordenado = Table.Sort(
+				        MesesConDatos,
+				        {{"fecha", Order.Ascending}}
+				    )
+				in
+				    Ordenado
+
+	annotation PBI_NavigationStepName = Navegación
+
+	annotation PBI_ResultType = Table
+
