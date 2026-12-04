@@ -673,11 +673,11 @@ table _medidas
 			VAR RTH = [rth_distribucion_mensual]
 			VAR DeltaQminVsVolum = [delta_qmin_mensual] - [delta_volum_consumit_distribucion_mensual]
 			VAR ZeroSensorsFuitesOrtomat = SUM(dim_dades_sectors[num_points]) = 0
-			VAR ZeroKmInspeccionatsHeli = SUM(fact_actuacions_zones[km_inspeccionats_heli]) > 0
+			
 			RETURN
 			SWITCH(
 			    TRUE(),
-			    RTH < 0.85 && ( DeltaQminVsVolum > 0.02 && ZeroSensorsFuitesOrtomat && ZeroKmInspeccionatsHeli ), "Fuites", 
+			    RTH < 0.85 && ( DeltaQminVsVolum > 0.02 && ZeroSensorsFuitesOrtomat ), "Fuites", 
 			    "Sense Fuites"
 			)
 			
@@ -5296,7 +5296,7 @@ table _medidas
 			    YEAR(FechaFin) - 1
 			VAR Meses =
 			    ADDCOLUMNS(
-			        GENERATESERIES(1, MONTH(FechaFin), 1),
+			        GENERATESERIES(1, COALESCE(MONTH(FechaFin), 0), 1),
 			        "@Ratio",
 			            VAR NumeroMes = [Value]
 			            VAR InicioMes =
@@ -5754,10 +5754,9 @@ table _medidas
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
 
-	measure categoria_anr = ```
+	measure categoria_anr =
 			
 			VAR RTH = [rth_distribucion_mensual]
-			
 			VAR Categoria =
 			    SWITCH(
 			        TRUE(),
@@ -5766,11 +5765,8 @@ table _medidas
 			        [categorizacio_fraus] = "Fraus", "Fraude",
 			        BLANK()
 			    )
-			
 			RETURN
-			    IF( RTH < 0.85, Categoria, BLANK() )
-			
-			```
+			    IF(RTH < 0.85, Categoria, BLANK())
 		displayFolder: compatodrs\categoritzacio
 		lineageTag: 2b4c6d8e-0a1f-4b3c-9d5e-6f7a8b9c0d1e
 
@@ -12004,7 +12000,13 @@ table _medidas
 			VAR FechaActual =
 			    IF(
 			        ConGerencia,
-			        MAX(fact_volum_cons_lliur[fecha]),
+			        MAXX(
+			            FILTER(
+			                ALLSELECTED(dim_calendario[Date]),
+			                NOT ISBLANK(CALCULATE([anr_l_esc_dia_mensual]))
+			            ),
+			            dim_calendario[Date]
+			        ),
 			        CALCULATE(
 			            MAX(prueba_anr_general[fecha]),
 			            prueba_anr_general[periodo] = "Mensual"
@@ -12014,26 +12016,30 @@ table _medidas
 			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
 			VAR FinAnterior =
 			    EOMONTH(InicioAnterior, 0)
+			VAR ReferenciaSheet =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			VAR ReferenciaModelo =
+			    CALCULATE(
+			        [anr_l_esc_dia_mensual],
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= InicioAnterior
+			                && dim_calendario[Date] <= FinAnterior
+			        )
+			    )
 			RETURN
 			    IF(
 			        ISBLANK(FechaActual),
 			        BLANK(),
 			        IF(
 			            ConGerencia,
-			            CALCULATE(
-			                [anr_l_esc_dia_mensual],
-			                FILTER(
-			                    ALL(dim_calendario),
-			                    dim_calendario[Date] >= InicioAnterior
-			                        && dim_calendario[Date] <= FinAnterior
-			                )
-			            ),
-			            CALCULATE(
-			                SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
-			                REMOVEFILTERS(dim_calendario),
-			                prueba_anr_general[periodo] = "Mensual",
-			                prueba_anr_general[fecha] = InicioAnterior
-			            )
+			            ReferenciaModelo,
+			            COALESCE(ReferenciaSheet, ReferenciaModelo)
 			        )
 			    )
 		lineageTag: 891a24aa-d3d7-4f81-8a43-5343e5585dcf
@@ -12047,7 +12053,13 @@ table _medidas
 			VAR FechaActual =
 			    IF(
 			        ConGerencia,
-			        MAX(fact_volum_cons_lliur[fecha]),
+			        MAXX(
+			            FILTER(
+			                ALLSELECTED(dim_calendario[Date]),
+			                NOT ISBLANK(CALCULATE([anr_l_subm_dia_mensual]))
+			            ),
+			            dim_calendario[Date]
+			        ),
 			        CALCULATE(
 			            MAX(prueba_anr_general[fecha]),
 			            prueba_anr_general[periodo] = "Mensual"
@@ -12057,26 +12069,30 @@ table _medidas
 			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
 			VAR FinAnterior =
 			    EOMONTH(InicioAnterior, 0)
+			VAR ReferenciaSheet =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			VAR ReferenciaModelo =
+			    CALCULATE(
+			        [anr_l_subm_dia_mensual],
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= InicioAnterior
+			                && dim_calendario[Date] <= FinAnterior
+			        )
+			    )
 			RETURN
 			    IF(
 			        ISBLANK(FechaActual),
 			        BLANK(),
 			        IF(
 			            ConGerencia,
-			            CALCULATE(
-			                [anr_l_subm_dia_mensual],
-			                FILTER(
-			                    ALL(dim_calendario),
-			                    dim_calendario[Date] >= InicioAnterior
-			                        && dim_calendario[Date] <= FinAnterior
-			                )
-			            ),
-			            CALCULATE(
-			                SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
-			                REMOVEFILTERS(dim_calendario),
-			                prueba_anr_general[periodo] = "Mensual",
-			                prueba_anr_general[fecha] = InicioAnterior
-			            )
+			            ReferenciaModelo,
+			            COALESCE(ReferenciaSheet, ReferenciaModelo)
 			        )
 			    )
 		lineageTag: e2703761-cb32-43e5-b188-88fd4f70edc4
@@ -12090,7 +12106,13 @@ table _medidas
 			VAR FechaActual =
 			    IF(
 			        ConGerencia,
-			        MAX(fact_volum_cons_lliur[fecha]),
+			        MAXX(
+			            FILTER(
+			                ALLSELECTED(dim_calendario[Date]),
+			                NOT ISBLANK(CALCULATE([anr_m3_km_dia_mensual]))
+			            ),
+			            dim_calendario[Date]
+			        ),
 			        CALCULATE(
 			            MAX(prueba_anr_general[fecha]),
 			            prueba_anr_general[periodo] = "Mensual"
@@ -12100,26 +12122,30 @@ table _medidas
 			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
 			VAR FinAnterior =
 			    EOMONTH(InicioAnterior, 0)
+			VAR ReferenciaSheet =
+			    CALCULATE(
+			        SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			        REMOVEFILTERS(dim_calendario),
+			        prueba_anr_general[periodo] = "Mensual",
+			        prueba_anr_general[fecha] = InicioAnterior
+			    )
+			VAR ReferenciaModelo =
+			    CALCULATE(
+			        [anr_m3_km_dia_mensual],
+			        FILTER(
+			            ALL(dim_calendario),
+			            dim_calendario[Date] >= InicioAnterior
+			                && dim_calendario[Date] <= FinAnterior
+			        )
+			    )
 			RETURN
 			    IF(
 			        ISBLANK(FechaActual),
 			        BLANK(),
 			        IF(
 			            ConGerencia,
-			            CALCULATE(
-			                [anr_m3_km_dia_mensual],
-			                FILTER(
-			                    ALL(dim_calendario),
-			                    dim_calendario[Date] >= InicioAnterior
-			                        && dim_calendario[Date] <= FinAnterior
-			                )
-			            ),
-			            CALCULATE(
-			                SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
-			                REMOVEFILTERS(dim_calendario),
-			                prueba_anr_general[periodo] = "Mensual",
-			                prueba_anr_general[fecha] = InicioAnterior
-			            )
+			            ReferenciaModelo,
+			            COALESCE(ReferenciaSheet, ReferenciaModelo)
 			        )
 			    )
 		lineageTag: c8ec3abc-8bbe-4d8a-8542-abc462ea4ea7
@@ -12148,6 +12174,279 @@ table _medidas
 		lineageTag: 38ee71cb-6509-4a72-8fb4-f79ecc7d75c6
 
 		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure ANR_esc_12m_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(prueba_anr_explotacio[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "12 Mesos"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			VAR Ventana =
+			    FILTER(
+			        ALL(dim_calendario),
+			        dim_calendario[Date] >= EDATE(InicioAnterior, -11)
+			            && dim_calendario[Date] <= FinAnterior
+			    )
+			VAR ReferenciaSheet =
+			    IF(
+			        ConGerencia,
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_esc_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = InicioAnterior
+			        ),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_l_esc_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_general[periodo] = "12 Mesos",
+			            prueba_anr_general[fecha] = InicioAnterior
+			        )
+			    )
+			VAR ANR12 =
+			    CALCULATE([anr_mensual], Ventana)
+			VAR Denominador12 =
+			    CALCULATE(
+			        AVERAGEX(VALUES(dim_calendario[anio_mes]), [escomeses_mensual]),
+			        Ventana
+			    )
+			VAR ReferenciaModelo =
+			    DIVIDE(ANR12 * 1000000000, Denominador12 * 365)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        COALESCE(ReferenciaSheet, ReferenciaModelo)
+			    )
+		formatString: #,0.00
+		lineageTag: 8a1ad515-b9d2-4745-859c-80ef899adde0
+
+	measure ANR_subm_12m_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(prueba_anr_explotacio[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "12 Mesos"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			VAR Ventana =
+			    FILTER(
+			        ALL(dim_calendario),
+			        dim_calendario[Date] >= EDATE(InicioAnterior, -11)
+			            && dim_calendario[Date] <= FinAnterior
+			    )
+			VAR ReferenciaSheet =
+			    IF(
+			        ConGerencia,
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_l_subm_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = InicioAnterior
+			        ),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_l_subm_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_general[periodo] = "12 Mesos",
+			            prueba_anr_general[fecha] = InicioAnterior
+			        )
+			    )
+			VAR ANR12 =
+			    CALCULATE([anr_mensual], Ventana)
+			VAR Denominador12 =
+			    CALCULATE(
+			        AVERAGEX(VALUES(dim_calendario[anio_mes]), [subministraments_mensual]),
+			        Ventana
+			    )
+			VAR ReferenciaModelo =
+			    DIVIDE(ANR12 * 1000000000, Denominador12 * 365)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        COALESCE(ReferenciaSheet, ReferenciaModelo)
+			    )
+		formatString: #,0.00
+		lineageTag: 62fadc16-067c-4cc8-9e77-756895cc335c
+
+	measure ANR_km_12m_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(prueba_anr_explotacio[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "12 Mesos"
+			        )
+			    )
+			VAR InicioAnterior =
+			    DATE(YEAR(FechaActual) - 1, MONTH(FechaActual), 1)
+			VAR FinAnterior =
+			    EOMONTH(InicioAnterior, 0)
+			VAR Ventana =
+			    FILTER(
+			        ALL(dim_calendario),
+			        dim_calendario[Date] >= EDATE(InicioAnterior, -11)
+			            && dim_calendario[Date] <= FinAnterior
+			    )
+			VAR ReferenciaSheet =
+			    IF(
+			        ConGerencia,
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_explotacio[anr_m3_km_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_explotacio[fecha] = InicioAnterior
+			        ),
+			        CALCULATE(
+			            SELECTEDVALUE(prueba_anr_general[anr_m3_km_dia]),
+			            REMOVEFILTERS(dim_calendario),
+			            prueba_anr_general[periodo] = "12 Mesos",
+			            prueba_anr_general[fecha] = InicioAnterior
+			        )
+			    )
+			VAR ANR12 =
+			    CALCULATE([anr_mensual], Ventana)
+			VAR Denominador12 =
+			    CALCULATE(
+			        AVERAGEX(VALUES(dim_calendario[anio_mes]), [l_km_mensual]),
+			        Ventana
+			    )
+			VAR ReferenciaModelo =
+			    DIVIDE(ANR12 * 1000000, Denominador12 * 365)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        COALESCE(ReferenciaSheet, ReferenciaModelo)
+			    )
+		formatString: #,0.00
+		lineageTag: 57e5a676-65f5-473a-996f-0d602cebdbe2
+
+	measure ANR_esc_acum_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioMes =
+			    DATE(YEAR(FechaActual), MONTH(FechaActual), 1)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        CALCULATE(
+			            [anr_l_esc_dia_lytd],
+			            FILTER(
+			                ALL(dim_calendario),
+			                dim_calendario[Date] >= InicioMes
+			                    && dim_calendario[Date] <= EOMONTH(InicioMes, 0)
+			            )
+			        )
+			    )
+		formatString: #,0.00
+		lineageTag: 5821f57a-4274-4823-a7cc-2088f943ea90
+
+	measure ANR_subm_acum_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioMes =
+			    DATE(YEAR(FechaActual), MONTH(FechaActual), 1)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        CALCULATE(
+			            [anr_l_subm_dia_lytd],
+			            FILTER(
+			                ALL(dim_calendario),
+			                dim_calendario[Date] >= InicioMes
+			                    && dim_calendario[Date] <= EOMONTH(InicioMes, 0)
+			            )
+			        )
+			    )
+		formatString: #,0.00
+		lineageTag: 183fd854-4bca-40d9-86b6-44cc55f9ac69
+
+	measure ANR_km_acum_comparacion =
+			
+			VAR ConGerencia =
+			    ISFILTERED(dim_gerencia[gerencia])
+			VAR FechaActual =
+			    IF(
+			        ConGerencia,
+			        MAX(fact_volum_cons_lliur[fecha]),
+			        CALCULATE(
+			            MAX(prueba_anr_general[fecha]),
+			            prueba_anr_general[periodo] = "Mensual"
+			        )
+			    )
+			VAR InicioMes =
+			    DATE(YEAR(FechaActual), MONTH(FechaActual), 1)
+			RETURN
+			    IF(
+			        ISBLANK(FechaActual),
+			        BLANK(),
+			        CALCULATE(
+			            [anr_m3_km_dia_lytd],
+			            FILTER(
+			                ALL(dim_calendario),
+			                dim_calendario[Date] >= InicioMes
+			                    && dim_calendario[Date] <= EOMONTH(InicioMes, 0)
+			            )
+			        )
+			    )
+		formatString: #,0.00
+		lineageTag: 5af0e12b-3e26-4a39-a699-6e275a5e0bc8
+
+	measure categoria_anr_cat =
+			
+			SWITCH(
+			    [categoria_anr],
+			    "Fugas", "Fuites",
+			    "Subcontaje", "Subcomptatge",
+			    "Fraude", "Fraus",
+			    BLANK()
+			)
+		displayFolder: compatodrs\categoritzacio
+		lineageTag: a78e63e3-ecde-470a-b32b-6fa908515757
 
 	column Column
 		isHidden

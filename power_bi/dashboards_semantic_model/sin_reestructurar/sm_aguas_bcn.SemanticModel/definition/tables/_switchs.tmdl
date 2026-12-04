@@ -537,13 +537,9 @@ table _switchs
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
 			    "Mensual", [ANR_km_mensual_comparacion],
-			    "12 Mesos", [ANR_Sheet_km_12m_1m],
+			    "12 Mesos", [ANR_km_12m_comparacion],
 			    "Acumulat",
-			    IF(
-			        ISFILTERED(dim_gerencia[gerencia]),
-			        [anr_m3_km_dia_lytd],
-			        BLANK()
-			    ),
+			    [ANR_km_acum_comparacion],
 			    "Diff", [_cero_acumulat],
 			    BLANK()
 			)
@@ -581,15 +577,11 @@ table _switchs
 			    "Mensual", [ANR_esc_mensual_comparacion],
 			
 			    "12 Mesos",
-			        [ANR_Sheet_esc_12m_1m],
+			        [ANR_esc_12m_comparacion],
 			
 			   
 			"Acumulat",
-			    IF(
-			        ISFILTERED(dim_gerencia[gerencia]),
-			        [anr_l_esc_dia_lytd],
-			        BLANK()
-			    ),
+			    [ANR_esc_acum_comparacion],
 			
 			    "Diff", [_cero_acumulat],
 			
@@ -605,13 +597,9 @@ table _switchs
 			SWITCH(
 			    SELECTEDVALUE(dummy_slicer_periodo[Periodo]),
 			    "Mensual", [ANR_subm_mensual_comparacion],
-			    "12 Mesos", [ANR_Sheet_subm_12m_1m],
+			    "12 Mesos", [ANR_subm_12m_comparacion],
 			    "Acumulat",
-			    IF(
-			        ISFILTERED(dim_gerencia[gerencia]),
-			        [anr_l_subm_dia_lytd],
-			        BLANK()
-			    ),
+			    [ANR_subm_acum_comparacion],
 			    "Diff", [_cero_acumulat],
 			    BLANK()
 			)
